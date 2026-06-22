@@ -1,6 +1,7 @@
 package com.I4C.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.modelmapper.ModelMapper;
@@ -32,6 +33,9 @@ public class BankTransactionService {
             // Common fields from DisputeResponseDTO
             entity.setAcknowledgementNo(disputeResponse.getAcknowledgementNo());
             entity.setJobId(disputeResponse.getJobId());
+//            if(disputeResponse.getTransactionDate() != null) {
+//                entity.setTransactionDatetime(LocalDate.parse(disputeResponse.getTransactionDate()));
+//            }
 
             bankTransactionDao.insertTransaction(entity, BankCode);
         }

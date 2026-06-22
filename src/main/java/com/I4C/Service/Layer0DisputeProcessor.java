@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class Layer0DisputeProcessor {
 
     private final PaymentServiceFactory paymentServiceFactory;
+    private final TransactionProcessorFactory transactionProcessorFactory;
     
 
         
@@ -37,16 +38,16 @@ public class Layer0DisputeProcessor {
 
             boolean startCollecting = false;
 
-            TransactionProcessorFactory processorFactory = new TransactionProcessorFactory(paymentServiceFactory);
+//            TransactionProcessorFactory processorFactory = new TransactionProcessorFactory(paymentServiceFactory);
 
             for (TransactionDTO txnObj : transactions) {
                 if (txnObj.getRrn() != null && txnObj.getRrn().equals(request.getRrnTransactionId())) {
                     startCollecting = true;
                 }
 
-                if (startCollecting && txnObj.isDebit()) {
+                if (startCollecting && txnObj.getIsDebit()) {
                     
-                    TransactionProcessor<? extends BaseTransactionDTO> processor = processorFactory.getProcessor(txnObj.getTransactionType());
+                    TransactionProcessor<? extends BaseTransactionDTO> processor = transactionProcessorFactory.getProcessor(txnObj.getTransactionType());
                     BaseTransactionDTO transferTxn = processor.process(token, request, txnObj);
                     txnList.add(transferTxn);
 

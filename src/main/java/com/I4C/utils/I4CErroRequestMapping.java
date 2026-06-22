@@ -110,15 +110,15 @@ public class I4CErroRequestMapping {
 	}
 	
 	
-	public List<BankTransaction>  mapToDtoForRrnValidation(Exception exception,AcknowlegementCoreDetailsDto PendingRequest) {
+	public List<BankTransaction>  mapToDtoForRrnValidation(Exception exception,List<IncidentDetailsDto> invalidUtr,AcknowlegementCoreDetailsDto PendingRequest ) {
 		
 	ApiException ex = (ApiException) exception;
 		
-		List<IncidentDetailsDto> incidents = PendingRequest.getIncidents();
+		//List<IncidentDetailsDto> incidents = PendingRequest.getIncidents();
 		List<BankTransaction> bankTransactionRecords = new ArrayList<>();
 		
 	
-		for(IncidentDetailsDto incidentRecord: incidents) {
+		for(IncidentDetailsDto incidentRecord: invalidUtr) {
 			BankTransaction bankTransactionDto = new BankTransaction();
 			bankTransactionDto.setAcknowledgementNo(PendingRequest.getAcknowledgementNo());
 			bankTransactionDto.setJobId(PendingRequest.getJobId());
@@ -129,6 +129,7 @@ public class I4CErroRequestMapping {
 			bankTransactionDto.setDisputedAmount(BigDecimal.valueOf(incidentRecord.getDisputedAmount()));
 			bankTransactionDto.setRemarks(ex.getMessage());
 			bankTransactionDto.setStatusCode(ex.getErrorCode());
+			bankTransactionDto.setRootAccountNumber(PendingRequest.getPayerAccountNumber());
 			bankTransactionRecords.add(bankTransactionDto);
 
 		}

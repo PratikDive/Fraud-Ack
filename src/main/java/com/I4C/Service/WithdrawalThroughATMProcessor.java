@@ -24,12 +24,16 @@ public class WithdrawalThroughATMProcessor implements TransactionProcessor<ATMTr
 
        if("ATM".equalsIgnoreCase(txn.getTransactionType())){
            PaymentService service = paymentServiceFactory.getService(txn.getTransactionType());
-           TransactionResponseDTO atmDetails = service.fetchAccountAndIfsc(token, txn);
+           TransactionResponseDTO atmDetails = service.fetchAccountAndIfsc(token, txn, request);
             atmTransactionDTO.setAtmId(atmDetails.getAtmId());
-            atmTransactionDTO.setAtmOfBank(atmDetails.getAtmOfBank());
-            atmTransactionDTO.setPlaceOfAtm(atmDetails.getPlaceOfAtm());
-            atmTransactionDTO.setRootIfscCode(atmDetails.getIfsc());
-            atmTransactionDTO.setEmail(atmDetails.getEmail());
+//            atmTransactionDTO.setAtmOfBank(atmDetails.getAtmOfBank());
+            atmTransactionDTO.setAtmOfBank("Maharastra Bank");
+//            atmTransactionDTO.setPlaceOfAtm(atmDetails.getPlaceOfAtm());
+            atmTransactionDTO.setPlaceOfAtm("Nagpur cheda nagar");
+//            atmTransactionDTO.setRootIfscCode(atmDetails.getIfsc());
+            atmTransactionDTO.setRootIfscCode("IFBB6525");
+//            atmTransactionDTO.setEmail(atmDetails.getEmail());
+            atmTransactionDTO.setEmail("atm@gmail.com");
 
             atmTransactionDTO.setAmount(txn.getAmount());
            atmTransactionDTO.setTransactionDatetime(txn.getTransactionDate());

@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import com.I4C.Dao.AcknowledgmentCoreDetailsDao1;
 import com.I4C.Dao.BankDetailDao;
+import com.I4C.Dao.BankTransactionDao;
 import com.I4C.Service.transaction.TokenApiService;
 import com.I4C.exception.SafeExecutor;
 import com.I4C.exception.ServerDownException;
@@ -33,6 +34,7 @@ public class OrchestrationService {
 	private final ApiFailureProcessor failureProcessor;
 	private final UtrEnquiryService utrEnquiryService;
 	private final BankCode bankCode;
+	private final BankTransactionDao bankTransactionDao;
 
 	@Value("${sponsor.bank.accountValidation}")
 	private String bankName;
@@ -46,14 +48,16 @@ public class OrchestrationService {
 
 			for (BankDetailsDto bankDetailsDto : fetchActiveBankDetails) {
 				log.info("-----------------processing bank:-{} and bankcode:-{}------------------",bankDetailsDto.getBankName(), bankDetailsDto.getBankCode());
-				bankCode.setCode(bankDetailsDto.getBankCode());
+				 bankCode.setCode(bankDetailsDto.getBankCode());
 				//need to change here to fetch data based on UNPROCESSED
+				int codee = bankCode.getCode();
+				log.info("Bank Code"+ codee);
 				List<AcknowlegementCoreDetailsDto> pendingRequests = acknowledgementCoreDetailsDao
 						.FetchPendingAcknowlegement(bankCode.getCode());
 
 				if (pendingRequests.isEmpty()) {
 					log.info("--------------NO PENDING REQUEST TO PROCESS!-------------------");
-					return;
+					continue;
 				}
 
 				for (AcknowlegementCoreDetailsDto request : pendingRequests) {
@@ -74,6 +78,8 @@ public class OrchestrationService {
 						log.warn("-------token is null---------");
 						continue;
 					}
+
+					log.info("Krishna Token " + token);
 					// throw new IllegalStateException("Token generation failed");
 					AccountValidationApiResponse<?> accountValidate = accountValidationService.accountValidate(request,
 							bankDetailsDto);
@@ -81,20 +87,30 @@ public class OrchestrationService {
 						log.info("Account Validation failed for Account no:- {}", request.getPayerAccountNumber());
 						continue;
 					}
-					
+
 					List<IncidentDetailsDto> validateUtr = utrEnquiryService.validateUtr(request);
-					List<IncidentDetailsDto> incidents = rrnValidationService.RrnValidationApi(request, bankDetailsDto.getBankCode());
+//					AccountValidationApiResponse<?> accountValidate = null;
+//					List<IncidentDetailsDto> validateUtr = null;
+							List<IncidentDetailsDto> incidents = rrnValidationService.RrnValidationApi(request, bankDetailsDto.getBankCode());
 					log.info("List of all valid rrn :- {}", incidents);
-					BalanceEnquiryApiResponseDto balance = balanceEnquiryService.getBalance(request);
-					if (balance == null) {
-						continue;
-					}
 
 					SafeExecutor executor = new SafeExecutor(failureProcessor);
 
-					if(!incidents.isEmpty())  incidents.addAll(validateUtr);
+					if(!validateUtr.isEmpty())  incidents.addAll(validateUtr);
 
 					for (IncidentDetailsDto incident : incidents) {
+
+						String token1 = tokenApiService.generateToken(bankName, request);
+						if (token1 == null) {
+							log.warn("-------token is null---------");
+							continue;
+						}
+						log.info("Balance Token" + token1);
+
+						BalanceEnquiryApiResponseDto balance = balanceEnquiryService.getBalance(request);
+						if (balance == null) {
+							continue;
+						}
 
 						DisputeRequestDTO disputeRequest = buildDisputeRequest(request, incident, balance,
 								accountValidate, bankDetailsDto);
@@ -104,6 +120,7 @@ public class OrchestrationService {
 						if (disputeToken == null) {
 							continue; // skip incident
 						}
+						log.info("Shreyash Token" + disputeToken);
 
 						if (incident.getLayer() > 0) {
 							if (disputeRequest.getBalance() > disputeRequest.getDisputeAmount()) {
@@ -128,8 +145,10 @@ public class OrchestrationService {
 							bankDetailsDto.getBankCode());
 					int updatedStatementFlag = acknowledgementCoreDetailsDao.updateStatementFlagIfAllProcessed(request.getAcknowledgementNo(),
 							bankDetailsDto.getBankCode());
+					
+					int areAllProcessed = bankTransactionDao.areAllProcessed(request.getAcknowledgementNo(),bankDetailsDto.getBankCode() );
 
-					if (updatedStatementFlag ==1 && updatedHoldFlag ==1) {
+					if (areAllProcessed==0) {
 						acknowledgementCoreDetailsDao.updateResponseFlagToPending(request.getAcknowledgementNo(), bankDetailsDto.getBankCode(), request.getPayerAccountNumber());
 					}
 				}
@@ -142,14 +161,19 @@ public class OrchestrationService {
 	private DisputeRequestDTO buildDisputeRequest(AcknowlegementCoreDetailsDto request, IncidentDetailsDto incident,
 			BalanceEnquiryApiResponseDto balance, AccountValidationApiResponse<?> accountValidate,
 			BankDetailsDto bankDetailsDto) {
-		String numericPart = balance.getResponse().getDfltStr23().replace("CR", "").trim();
+		String value1 = balance.getResponse().getDfltStr41();
+		String numericPart = value1.replace("CR", "")
+				.replace("DR", "")
+				.replace("-", "")
+				.trim();
+//		String numericPart = balance.getResponse().getDfltStr41().replace("CR", "").trim();
 		double value = Double.parseDouble(numericPart);
 		AccountValidationResDto AccountValidationSucessDto = (AccountValidationResDto) accountValidate.getResponse();
 		DisputeRequestDTO dto = new DisputeRequestDTO();
 		dto.setAccountNumber(request.getPayerAccountNumber());
 		dto.setRrnTransactionId(incident.getRrn());
-//		dto.setBalance(value);
-		dto.setBalance(0);
+		dto.setBalance(value);
+//		dto.setBalance(0);
 		dto.setTransactionDate(incident.getTransactionDate());
 		dto.setDisputeAmount(incident.getDisputedAmount());
 //		dto.setDisputeAmount(50000);
@@ -161,6 +185,9 @@ public class OrchestrationService {
 		dto.setPanNumber(AccountValidationSucessDto.getPan());
 		dto.setBankCode(bankDetailsDto.getBankCode());
 		dto.setBankName(bankDetailsDto.getBankName());
+		dto.setTransactionDateTime(incident.getTransactionDatetime());
+		dto.setAmount(incident.getAmount());
+			dto.setCheckBalance(value1);
 
 		return dto;
 	}

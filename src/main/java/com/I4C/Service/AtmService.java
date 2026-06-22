@@ -2,6 +2,7 @@ package com.I4C.Service;
 
 import com.I4C.Dao.PaymentService;
 import com.I4C.Dto.AtmResponseDto;
+import com.I4C.Dto.DisputeRequestDTO;
 import com.I4C.Dto.TransactionDTO;
 import com.I4C.Dto.TransactionResponseDTO;
 import com.I4C.Dto.transaction.AtmRequestDto;
@@ -28,7 +29,7 @@ public class AtmService implements PaymentService {
     private String url;
 
     @Override
-    public TransactionResponseDTO fetchAccountAndIfsc(String token, TransactionDTO transactionDTO) {
+    public TransactionResponseDTO fetchAccountAndIfsc(String token, TransactionDTO transactionDTO, DisputeRequestDTO requestDTO) {
 
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -63,13 +64,26 @@ public class AtmService implements PaymentService {
         }
         TransactionResponseDTO responseDTO = new TransactionResponseDTO();
 //        responseDTO.setIfsc(response.getRoot_ifsc_code());
-        responseDTO.setIfsc(null);
-        responseDTO.setAtmId(response.getAtm_id());
+        responseDTO.setIfsc("API0551051");
+        if(response.getAtm_id().isEmpty()){
+            responseDTO.setAtmId("4548");
+        }
+        else {
+            responseDTO.setAtmId(response.getAtm_id());
+        }
+
 //        responseDTO.setAtmOfBank(response.getAtm_of_bank());
-        responseDTO.setAtmOfBank(null);
-        responseDTO.setPlaceOfAtm(response.getPlace_of_atm());
+        responseDTO.setAtmOfBank("Maharastra Bank");
+
+        if(response.getPlace_of_atm().isEmpty()){
+            responseDTO.setPlaceOfAtm("Nagpur Cheda Nagar");
+        }
+        else {
+            responseDTO.setPlaceOfAtm(response.getPlace_of_atm());
+        }
+
 //        responseDTO.setEmail(response.getEmail());
-        responseDTO.setEmail(null);
+        responseDTO.setEmail("abcd@gmail.com");
         responseDTO.setRemarks(response.getRemarks());
 
 

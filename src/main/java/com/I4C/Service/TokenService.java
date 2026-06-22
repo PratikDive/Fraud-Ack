@@ -40,7 +40,7 @@ public class TokenService {
 
    
     public synchronized String getToken(DisputeRequestDTO request) {
-        if (token == null || isExpired()) {
+//        if (token == null || isExpired()) {
             try {
                 refreshToken();
             } catch (ServerDownException ex) {
@@ -48,7 +48,7 @@ public class TokenService {
                 failureProcessor.processFailure(request, ex.getMessage(), ex.getErrorCode());
                 // Return null so caller can decide to skip
                 return null;
-            }
+//            }
         }
         return token;
     }
@@ -76,3 +76,4 @@ public class TokenService {
         this.expiryTime = null;
     }
 }
+

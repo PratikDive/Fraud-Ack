@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.I4C.Dao.BankTransactionDao;
+import com.I4C.Dao.IncidentDetailsDao;
 import com.I4C.Dto.*;
 import com.I4C.exception.InvalidRrnException;
 import com.I4C.utils.I4CErroRequestMapping;
+import com.I4C.utils.RrnStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,22 +29,28 @@ public class UtrEnquiryApiService {
 	private final ModelMapper modelMapper;
 	private final I4CErroRequestMapping i4cErroRequestMapping;
 	private final BankTransactionDao bankTransactionDao;
+	private final IncidentDetailsDao incidentDetailsDao;
+	private final BankCode bankCode;
 
 	@Value("${api.utr.url}")
 	String url;
 	UtrEnquiryResponseDto utrEnquiryResponseDto = new UtrEnquiryResponseDto();
 	ObjectMapper obj = new ObjectMapper();
 
-	public List<IncidentDetailsDto> validateUtr(AcknowlegementCoreDetailsDto PendingRequest) {
+	public List<IncidentDetailsDto>  validateUtr(AcknowlegementCoreDetailsDto PendingRequest) {
 		List<IncidentDetailsDto> validUtr = new ArrayList<>();
 		List<IncidentDetailsDto> invalidUtr = new ArrayList<>();
 
 		String token = TokenApiService.token;
+		String regex = "^[a-zA-Z0-9]{16,22}$";
+		String   utr = null;
 
-		List<IncidentDetailsDto> listOfUtr = PendingRequest.getIncidents().stream()
-				.filter(incindents -> incindents.getRrn() != null && incindents.getRrn().length() >= 16
-						&& incindents.getRrn().length() <= 22)
-				.toList();
+     List<IncidentDetailsDto> listOfUtr = PendingRequest.getIncidents().stream()
+        .filter(incident -> {
+            String rrn = incident.getRrn();
+            return rrn != null && rrn.matches(regex);
+        })
+        .toList();
 
 		for (IncidentDetailsDto incidentDetailsDto : listOfUtr) {
 			UtrEnquiryRequestDto maptoUtrEnquiryDto = maptoUtrEnquiryDto(incidentDetailsDto);
@@ -65,6 +73,12 @@ public class UtrEnquiryApiService {
 
 		}
 
+        log.info("List of valid UTR : {}", validUtr);
+        log.info("List of Invalid UTR : {}", invalidUtr);
+
+		if (!validUtr.isEmpty()) {
+			incidentDetailsDao.updateRRNValidityStatus(validUtr, bankCode.getCode(), RrnStatus.VALID.getCode());
+		}
 		try {
 
 			if (!invalidUtr.isEmpty()) {
@@ -73,8 +87,9 @@ public class UtrEnquiryApiService {
 			}
 
 		}catch (InvalidRrnException e){
-			List<BankTransaction> mapToDtoForRrnValidation = i4cErroRequestMapping.mapToDtoForRrnValidation(e, PendingRequest);
+			List<BankTransaction> mapToDtoForRrnValidation = i4cErroRequestMapping.mapToDtoForRrnValidation(e, invalidUtr, PendingRequest);
 			bankTransactionDao.insertExceptionTransaction(mapToDtoForRrnValidation, PendingRequest.getPayerBankCode());
+			incidentDetailsDao.updateRRNValidityStatus(invalidUtr, bankCode.getCode(), RrnStatus.INVALID.getCode());
 		}
 
 		return validUtr;

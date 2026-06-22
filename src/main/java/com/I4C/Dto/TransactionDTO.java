@@ -8,7 +8,7 @@ import lombok.Data;
 public class TransactionDTO {
     private String rrn;
     private double amount;
-    private boolean debit;
+    private Boolean isDebit;
     private LocalDateTime transactionDate;
     private double balanceAfterTxn;
     private String transactionType;
@@ -16,4 +16,5 @@ public class TransactionDTO {
     private String transactionTime;
     private double disputeAmount;
     private String terminalNumber;
+
 }

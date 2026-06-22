@@ -15,6 +15,8 @@ public class MergedTransaction {
     private String withdrawal;
     private String deposit;
     private String balance;
+    private String ifscCode;
+    private Boolean IsDebit;
 
     @Override
     public String toString() {
@@ -35,4 +37,5 @@ public class MergedTransaction {
                ", Dep: " + (deposit != null ? deposit : "N/A") +
                ", Bal: " + (balance != null ? balance : "N/A") + "\n";
     }
+
 }

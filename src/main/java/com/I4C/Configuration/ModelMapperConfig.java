@@ -26,6 +26,7 @@ public class ModelMapperConfig {
             m.map(HoldTransactionDTO::getStatusCode, BankTransaction::setStatusCode);
             m.map(HoldTransactionDTO::getTransactionDatetime, BankTransaction::setTransactionDatetime);
             m.map(src -> BigDecimal.valueOf(src.getAmount()), BankTransaction::setAmount);
+            m.map(src -> BigDecimal.valueOf(src.getDisputedAmount()), BankTransaction::setDisputedAmount);
             m.map(HoldTransactionDTO::getRemarks, BankTransaction::setRemarks);
             m.map(src -> BigDecimal.valueOf(src.getRootEffectiveBalance()), BankTransaction::setRootEffectiveBalance);
             m.map(HoldTransactionDTO::getRootAccountNumber, BankTransaction::setRootAccountNumber);

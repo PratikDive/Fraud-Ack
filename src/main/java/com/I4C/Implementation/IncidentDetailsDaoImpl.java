@@ -31,8 +31,8 @@ public class IncidentDetailsDaoImpl implements IncidentDetailsDao {
     @Override
     public void updateStatementFlagToProcessed(String incidentId, int bankCode) {
     	String tableName = "incident_details_" + bankCode;
-	    String sql = "UPDATE " + tableName + " SET statement_flag = ? WHERE rrn = ?";
-        jdbcTemplate.update(sql, ProcessStatus.PROCESSED.getCode(), incidentId);
+	    String sql = "UPDATE " + tableName + " SET statement_flag = ?, status_flag =? WHERE rrn = ?";
+        jdbcTemplate.update(sql, ProcessStatus.PROCESSED.getCode(),"PROCESSED", incidentId);
     }
 
 //	@Override
@@ -56,7 +56,7 @@ public class IncidentDetailsDaoImpl implements IncidentDetailsDao {
 
 
 		String tableName = "incident_details_" + bankcode;
-		String sql = "UPDATE " + tableName + " SET validity_flag = ? WHERE rrn = ?";
+		String sql = "UPDATE " + tableName + " SET validity_flag = ?,STATUS_FLAG=?   WHERE rrn = ?";
 
 		jdbcTemplate.batchUpdate(
 				sql,
@@ -64,7 +64,9 @@ public class IncidentDetailsDaoImpl implements IncidentDetailsDao {
 				invalidRrNumber.size(),
 				(ps, incident) -> {
 					ps.setString(1, rrnStatus);
-					ps.setString(2, incident.getRrn());
+					ps.setString(2, "PROCESSED");
+					ps.setString(3, incident.getRrn());
+				
 				}
 		);
 

@@ -71,7 +71,7 @@ public class AcknowlegementDetailsDaoImpl implements AcknowledgmentCoreDetailsDa
 				LEFT JOIN %s b
 				  ON  a.job_id = b.job_id
 				WHERE a.response_flag = 'UNPROCESSED'
-				AND a.created_at >= SYSDATE - (1/24)
+				AND a.created_at >= SYSDATE - (4/24)
 				""", ackCoreDetails, incidentsDetails);
 		return jdbcTemplate.query(sql, rs -> {
 			Map<Long, AcknowlegementCoreDetailsDto> ackMap = new HashMap<>();

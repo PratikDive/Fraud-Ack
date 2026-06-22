@@ -3,6 +3,7 @@ package com.I4C.Service.transaction;
 import java.util.List;
 
 import com.I4C.Dao.AcknowledgmentCoreDetailsDao1;
+import com.I4C.Dto.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.ResponseEntity;
@@ -10,13 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.I4C.Dao.BankTransactionDao;
-import com.I4C.Dto.AccountValidationApiResponse;
-import com.I4C.Dto.ApiValidationErrorResDto;
-import com.I4C.Dto.BankDetailsDto;
-import com.I4C.Dto.AccountValidationReqDto;
-import com.I4C.Dto.AccountValidationResDto;
-import com.I4C.Dto.AcknowlegementCoreDetailsDto;
-import com.I4C.Dto.BankTransaction;
 import com.I4C.Service.I4CErrorRequestProcessor;
 import com.I4C.exception.AccountNotFoundException;
 import com.I4C.exception.ServerDownException;
@@ -37,6 +31,7 @@ public class AccountValidationApiService {
 	private final I4CErroRequestMapping i4cErroRequestMapping;
 	private final BankTransactionDao bankTransactionDao;
 	private final AcknowledgmentCoreDetailsDao1 acknowledgmentCoreDetailsDao;
+	private final BranchCode branchCode1;
 	@Value("${api.account.validation.url}")
 	String url;
 	@Value("${sponsor.bank.accountValidation}")
@@ -45,9 +40,7 @@ public class AccountValidationApiService {
 	public AccountValidationApiResponse<?> validateAccountNumber(AcknowlegementCoreDetailsDto PendingRequest,
 			BankDetailsDto bankDetailsDto) {
 		String AccountValidationURL = url + bankName;
-		long accountNumber = Long.parseLong(PendingRequest.getPayerAccountNumber());
-//		long accountNumber = 118012673675L;
-		AccountValidationReqDto accountValidationReqDto = new AccountValidationReqDto(accountNumber);
+		AccountValidationReqDto accountValidationReqDto = new AccountValidationReqDto(PendingRequest.getPayerAccountNumber());
 
 		AccountValidationApiResponse<?> response = accountValidate(AccountValidationURL, accountValidationReqDto,
 				PendingRequest);
@@ -59,7 +52,7 @@ public class AccountValidationApiService {
 					log.info("Error Code:-{}",response.getError());
 					ApiValidationErrorResDto errorResponse = (ApiValidationErrorResDto) response.getResponse();
 					if ("INVALID ACCOUNT NUMBER".equals(errorResponse.getErrorMessage()) || "INVALID CHECK DIGIT".equals(errorResponse.getErrorMessage()))  {
-						log.error("Account not found exception occured {} for ", accountNumber);
+						log.error("Account not found exception occured {} for ", PendingRequest.getPayerAccountNumber());
 						throw new AccountNotFoundException("40002", "Account Not Found");
 					} else {
 
@@ -72,19 +65,19 @@ public class AccountValidationApiService {
 				}
 
 			} catch (AccountNotFoundException ex) {
-				log.error("-------account not found Exception occured for Acc no:-{}",accountNumber + ex.getMessage());
+				log.error("-------account not found Exception occured for Acc no:-{}",PendingRequest.getPayerAccountNumber() + ex.getMessage());
 
 				List<BankTransaction> ExceptionRecords = i4cErroRequestMapping.mapToDtoForInvalidAccountNo(ex,
 						PendingRequest);
 				bankTransactionDao.insertExceptionTransaction(ExceptionRecords, PendingRequest.getPayerBankCode());
 				//Updating the response_flag to P
-				acknowledgmentCoreDetailsDao.updateResponseFlagToPending(PendingRequest.getAcknowledgementNo(),PendingRequest.getPayerBankCode(), String.valueOf(accountNumber));
+				acknowledgmentCoreDetailsDao.updateResponseFlagToPending(PendingRequest.getAcknowledgementNo(),PendingRequest.getPayerBankCode(), PendingRequest.getPayerAccountNumber());
 
 
 
 				return null;
 			} catch (ServerDownException ex) {
-				log.info("-------Server Down Exception occurred for Acc no:-{}",accountNumber, ex);
+				log.info("-------Server Down Exception occurred for Acc no:-{}",PendingRequest.getPayerAccountNumber(), ex);
 
 				List<BankTransaction> ExceptionRecords = i4cErroRequestMapping.mapToDtoForInvalidAccountNo(ex,
 						PendingRequest);
@@ -92,7 +85,7 @@ public class AccountValidationApiService {
 
 				return null;
 			} catch (Exception ex) {
-				log.info("------- Exception occurred for Acc no:-{}",accountNumber, ex);
+				log.info("------- Exception occurred for Acc no:-{}",PendingRequest.getPayerAccountNumber(), ex);
 				List<BankTransaction> ExceptionRecords = i4cErroRequestMapping.mapToDtoForInvalidAccountNo(ex,
 						PendingRequest);
 				bankTransactionDao.insertExceptionTransaction(ExceptionRecords, PendingRequest.getPayerBankCode());
@@ -126,6 +119,10 @@ public class AccountValidationApiService {
 						successResponse.setMessage(rawResponse.getMessage());
 						successResponse.setError(rawResponse.getError());
 						successResponse.setResponse(success);
+
+						String branchCode = String.format("%05d", success.getDefInt101());
+						branchCode1.setBranchCode(branchCode);
+
 						return successResponse;
 
 					} else {
@@ -159,6 +156,7 @@ public class AccountValidationApiService {
 
 		log.info("Request for account validation dto: {}",accountValidationReqDto.toString());
 
+
 		try {
 			responseEntity = webClient.post().uri(fullUrl).header("Authorization", "Bearer " + TokenApiService.token)
 					.bodyValue(accountValidationReqDto).retrieve()
@@ -180,3 +178,11 @@ public class AccountValidationApiService {
 
 	}
 }
+
+/*
+
+
+
+
+ */
+

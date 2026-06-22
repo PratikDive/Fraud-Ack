@@ -2,6 +2,7 @@ package com.I4C.Service;
 
 import java.util.List;
 
+import com.I4C.Service.transaction.TokenApiService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -28,7 +29,10 @@ public class HoldService {
     private final WebClient webClient;
 	private final I4CErroRequestMapping i4cErroRequestMapping;
 	private final BankTransactionDao bankTransactionDao;
-    
+    private final TokenApiService tokenApiService;
+
+    @Value("${sponsor.bank.accountValidation}")
+    private String bankName;
 
     @Value("${api.Hold.url}")
     private String holdUrl;
@@ -44,7 +48,8 @@ public class HoldService {
 
         SetHoldRequest request = new SetHoldRequest();
         request.setAcctNum1(dispRequest.getAccountNumber());
-        request.setSign31("0.01");
+//        request.setSign31("0.01");  //check
+        request.setSign31(String.valueOf(dispRequest.getDisputeAmount()));  //check
         request.setDfltStr1("");
         request.setDfltStr2("");
         request.setAcctNum2("");

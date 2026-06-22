@@ -27,6 +27,7 @@ public class HoldTransactionDTO implements BaseTransactionDTO
     private String panNumber;
     private String cbsCustNum;
     private String type;
+    private double disputedAmount;
     
 
     // Getters/Setters

@@ -4,18 +4,12 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import com.I4C.Dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
-import com.I4C.Dto.DisputeRequestDTO;
-import com.I4C.Dto.DisputeResponseDTO;
-import com.I4C.Dto.ErrorResponseDTO;
-import com.I4C.Dto.MergedStatement;
-import com.I4C.Dto.StatementRequest;
-import com.I4C.Dto.StatementResponse;
-import com.I4C.Dto.TransactionDTO;
 import com.I4C.exception.ServerDownException;
 
 import lombok.RequiredArgsConstructor;
@@ -32,29 +26,25 @@ public class Layer0TransactionService {
     private final StatementApiClient apiClient;
     private final StatementMergeService statementMergeService;
     private final Layer0DisputeProcessor layer0DisputeProcessor;
+    private final BankCode code;
 
     public ResponseEntity<?> layer0ProcessDispute(DisputeRequestDTO disputeRequest, String token) throws ServerDownException {
         
             String formattedDate = formatTransactionDate(disputeRequest.getTransactionDate());
 
-            StatementRequest statementRequest = buildStatementRequest(disputeRequest, formattedDate);
+        List<CbsStatementRowDto> statementRows =
+                apiClient.fetchStatements(disputeRequest);
+        MergedStatement mergedStatement =
+                statementMergeService.mergeTransactions(statementRows);
+        log.info("MergedStatement : " + mergedStatement);
 
-            StatementResponse response = fetchStatementsWithToken(statementRequest, disputeRequest);
-
-            if (response.getResponse() == null) {
-                log.error("Statement API failed: Status={}, Message={}", response.getStatus(), response.getMessage());
-                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                        .body(new ErrorResponseDTO(response.getStatus(), response.getMessage(), response.getError()));
-            }
-
-            MergedStatement mergedStatement = statementMergeService.mergeTransactions(response);
             List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
 
             ResponseEntity<?> disputeResponse = layer0DisputeProcessor.layer0ProcessDispute(
                     token, disputeRequest, txnDtos);
 
             if (disputeResponse.getStatusCode().is2xxSuccessful() && disputeResponse.getBody() instanceof DisputeResponseDTO) {
-                bankTransactionService.saveDisputeResponse((DisputeResponseDTO) disputeResponse.getBody(), disputeRequest.getBankCode());
+                bankTransactionService.saveDisputeResponse((DisputeResponseDTO) disputeResponse.getBody(),  code.getCode());
             }
 
             return disputeResponse;
@@ -77,15 +67,4 @@ public class Layer0TransactionService {
         return statementRequest;
     }
 
-    private StatementResponse fetchStatementsWithToken(StatementRequest statementRequest, DisputeRequestDTO disputeRequest) throws ServerDownException {
-        String token = tokenService.getToken(disputeRequest);
-        try {
-            return apiClient.fetchStatements(token, statementRequest);
-        } catch (WebClientResponseException.Unauthorized e) {
-            log.warn("Token expired. Refreshing...");
-            tokenService.invalidateToken();
-            token = tokenService.getToken(disputeRequest);
-            return apiClient.fetchStatements(token, statementRequest);
-        }
-    }
 }

@@ -10,4 +10,5 @@ public interface BankTransactionDao {
     void insertExceptionTransaction(List<BankTransaction> ExceptionRecords,int bankCode );
     void saveErrorTransaction(BankTransaction txn,int bankCode );
 //    void updateHoldFlagToProcessed(String acknowledgementNo, int bankCode);
+     int areAllProcessed(String ackNo,int bankcode);
 }

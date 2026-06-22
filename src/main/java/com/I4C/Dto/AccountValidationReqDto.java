@@ -11,6 +11,6 @@ public class AccountValidationReqDto {
 	
 	
 	@JsonProperty("AccntNum1")
-	private long accntNum1;
+	private String accntNum1;
 
 }

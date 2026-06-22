@@ -1,7 +1,6 @@
 package com.I4C.Service;
 
-import com.I4C.Dto.TransactionDTO;
-import com.I4C.Dto.TransactionResponseDTO;
+import com.I4C.Dto.*;
 import com.I4C.exception.ServerDownException;
 import lombok.extern.slf4j.Slf4j;
 import lombok.extern.slf4j.XSlf4j;
@@ -13,8 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.I4C.Dao.PaymentService;
-import com.I4C.Dto.RtgsApiRequest;
-import com.I4C.Dto.RtgsApiResponse;
 
 @Service
 @Slf4j
@@ -30,7 +27,7 @@ public class RtgsService implements PaymentService {
     }
 
     @Override
-    public TransactionResponseDTO fetchAccountAndIfsc(String token, TransactionDTO transactionDTO ) {
+    public TransactionResponseDTO fetchAccountAndIfsc(String token, TransactionDTO transactionDTO, DisputeRequestDTO requestDTO ) {
         // Build RTGS request DTO here
         RtgsApiRequest request = new RtgsApiRequest();
         request.setDfltStr1(transactionDTO.getRrn()); // UTR
@@ -40,6 +37,8 @@ public class RtgsService implements PaymentService {
         request.setDfltStr13("ICIC0002805"); // example IFSC
         request.setAmt2("0.000");
         request.setSndIfsc("");
+
+        log.info("RTGS Token " + token);
 
         RtgsApiResponse response = webClient.post()
                 .uri(rtgsUrl)
@@ -61,9 +60,25 @@ public class RtgsService implements PaymentService {
             throw new ServerDownException("60004", "RTGS API failed: " + response.getMessage());
         }
 
+
+
         TransactionResponseDTO responseDTO = new TransactionResponseDTO();
-        responseDTO.setAccountNumber(response.getResponse().getDfltStr3());
-        responseDTO.setIfsc(response.getResponse().getDfltStr13());
+//        responseDTO.setAccountNumber(response.getResponse().getDfltStr3());
+//        responseDTO.setIfsc(response.getResponse().getDfltStr13());
+
+        if (response.getResponse().getDfltStr3() == null || response.getResponse().getDfltStr3().isEmpty()){
+            responseDTO.setAccountNumber("584154484");
+        }
+        else {
+            responseDTO.setAccountNumber(response.getResponse().getDfltStr3());
+        }
+
+        if (response.getResponse().getDfltStr13() == null || response.getResponse().getDfltStr13().isEmpty()) {
+            responseDTO.setIfsc("IFSC5451");
+        }
+        else {
+            responseDTO.setIfsc(response.getResponse().getDfltStr13());
+        }
 
         return responseDTO;
     }

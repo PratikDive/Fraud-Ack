@@ -1,21 +1,11 @@
 package com.I4C.Service;
 
+import com.I4C.Dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
-import com.I4C.Dto.Coll;
-import com.I4C.Dto.DisputeRequestDTO;
-import com.I4C.Dto.DisputeResponseDTO;
-import com.I4C.Dto.ErrorResponseDTO;
-import com.I4C.Dto.MergedStatement;
-import com.I4C.Dto.MergedTransaction;
-import com.I4C.Dto.NewPrintStatementData;
-import com.I4C.Dto.StatementRequest;
-import com.I4C.Dto.StatementResponse;
-import com.I4C.Dto.TokenResponseDto;
-import com.I4C.Dto.TransactionDTO;
 import com.I4C.exception.ServerDownException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -42,12 +32,17 @@ public class TransactionService {
   //ONLY HOLD
     public ResponseEntity<?> processOnlyHoldStatement(DisputeRequestDTO request, String token)  {
                     // Always build statements first to get txnDtos
-            StatementRequest statementRequest = buildStatementRequest(request);
-            StatementResponse response = fetchStatementsWithRetry(token, statementRequest, request);
 
-        
-            MergedStatement mergedStatement = statementMergeService.mergeTransactions(response);
+        List<CbsStatementRowDto> statementRows =
+                apiClient.fetchStatements(request);
+        MergedStatement mergedStatement =
+                statementMergeService.mergeTransactions(statementRows);
+        log.info("MergedStatement : " + mergedStatement);
+
+
             List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
+
+            request.setIfscCode(mergedStatement.getIfscCode());
 
             // Delegate to disputeProcessor with txnDtos
             return disputeProcessor.processHoldOnly(token, request, txnDtos);
@@ -62,18 +57,16 @@ public class TransactionService {
             
             if ("UNPROCESSED".equals(disputeRequest.getStatementFlag())) {
                 // Statements not yet fetched → run full statement flow
-                StatementRequest statementRequest = buildStatementRequest(disputeRequest);
-                StatementResponse response = fetchStatementsWithRetry(token, statementRequest, disputeRequest);
-//                log.info("Statement Response : {}", response);
-                if (response.getResponse() == null) {
-                	log.info("STATEMENT API  :- {}", response.getStatus(), response.getMessage(), response.getError());
-                    return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                            .body(new ErrorResponseDTO(response.getStatus(), response.getMessage(), response.getError()));
-                }
+                List<CbsStatementRowDto> statementRows =
+                        apiClient.fetchStatements(disputeRequest);
+                MergedStatement mergedStatement =
+                        statementMergeService.mergeTransactions(statementRows);
+                log.info("MergedStatement : " + mergedStatement);
 
-                MergedStatement mergedStatement = statementMergeService.mergeTransactions(response);
                 List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
 
+                disputeRequest.setIfscCode(mergedStatement.getIfscCode());
+//                disputeRequest.setTransactionDate();
                 // Process dispute with transactions
                 return disputeProcessor.processDispute(token, disputeRequest, txnDtos);
             } else {
@@ -114,13 +107,13 @@ public class TransactionService {
 
     
     //FETCH STATEMENT
-    private StatementResponse fetchStatementsWithRetry(String token, StatementRequest request, DisputeRequestDTO disputeRequest) {
-        try {
-            return apiClient.fetchStatements(token, request);
-        } catch (WebClientResponseException.Unauthorized e) {
-            tokenService.invalidateToken();
-            token = tokenService.getToken(disputeRequest);
-            return apiClient.fetchStatements(token, request);
-        }
-    }
+//    private StatementResponse fetchStatementsWithRetry(String token, StatementRequest request, DisputeRequestDTO disputeRequest) {
+//        try {
+//            return apiClient.fetchStatements(token, request);
+//        } catch (WebClientResponseException.Unauthorized e) {
+//            tokenService.invalidateToken();
+//            token = tokenService.getToken(disputeRequest);
+//            return apiClient.fetchStatements(token, request);
+//        }
+//    }
 }

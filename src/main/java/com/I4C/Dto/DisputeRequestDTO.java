@@ -2,6 +2,8 @@ package com.I4C.Dto;
 
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 
 @Data
 public class DisputeRequestDTO {
@@ -20,6 +22,10 @@ public class DisputeRequestDTO {
     private String panNumber;
     private String bankName;
     private int bankCode;
+    private LocalDateTime transactionDateTime;
+    private double amount;
+    private String checkBalance;
+
 }
     
 

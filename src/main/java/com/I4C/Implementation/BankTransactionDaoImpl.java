@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 
+import com.I4C.Dto.BankCode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -22,6 +23,9 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
+	@Autowired
+	private BankCode code;
+
 	@Override
 	public void insertTransaction(BankTransaction entity, int bankCode) {
 		String tableName = "bank_transactions_" + bankCode;
@@ -32,7 +36,7 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
 				entity.getRrnTransactionId(), entity.getTxnTypeId(), entity.getTxnType(), entity.getStatusCode(),
 				entity.getTransactionDatetime() != null ? Timestamp.valueOf(entity.getTransactionDatetime()) : null,
 				entity.getAmount(), entity.getDisputedAmount(), entity.getRemarks(), entity.getRootEffectiveBalance(),
-				entity.getRootAccountNumber(), entity.getRootBankId(), entity.getIfscCode(), entity.getRootIfscCode(),
+				entity.getRootAccountNumber(), code.getCode(), entity.getIfscCode(), entity.getRootIfscCode(),
 				entity.getPhoneNumber(), entity.getEmail(), entity.getPanNumber(), entity.getPayeeBank(),
 				entity.getPayeeBankCode(), entity.getPayeeAccountNumber(), entity.getLastUpdatedTime(),
 				entity.getType(), entity.getCbsCustNum());
@@ -152,7 +156,7 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
                 txn.getAcknowledgementNo(),
                 txn.getJobId(),
                 txn.getRootRrnTransactionId(),
-                txn.getRootBankId(),
+                code.getCode(),
                 txn.getRootAccountNumber(),
                 txn.getAmount(),
                 txn.getTransactionDatetime(),
@@ -164,6 +168,18 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
 				txn.getType()
         );
     }
+
+	@Override
+	public int areAllProcessed(String ackNo ,int bankcode) {
+		
+		String tableName = "INCIDENT_DETAILS_" + bankcode;
+
+	    String sql = "SELECT COUNT(*)  from " + tableName  +
+                " WHERE ACKNOWLEDGEMENT_NO = ? " +
+                "AND STATUS_FLAG <> 'PROCESSED'";
+	   return jdbcTemplate.queryForObject(sql, Integer.class, ackNo);
+		
+	}
 
 //	@Override
 //	public void updateHoldFlagToProcessed(String acknowledgementNo, int bankCode) {
