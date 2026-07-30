@@ -40,8 +40,8 @@ public class BankTransactionService {
             bankTransactionDao.insertTransaction(entity, BankCode);
         }
     }
-    
-    
+
+
     public void saveErrorResponse(DisputeErrorResponseDTO errorResponse, int bankCode) {
         for (ErrorTransactionDTO txnDto : errorResponse.getTransactions()) {
             BankTransaction entity = modelMapper.map(txnDto, BankTransaction.class);
@@ -50,9 +50,9 @@ public class BankTransactionService {
             bankTransactionDao.saveErrorTransaction(entity, bankCode);
         }
     }
-    
-    
-    public void fetchBankTransactionData(String ackNo,String jobId) {
-    	bankTransactionDao.getBankTransactionData( ackNo, jobId);
-    }   
+
+
+    public void fetchBankTransactionData(String ackNo, String jobId) {
+        bankTransactionDao.getBankTransactionData(ackNo, jobId);
+    }
 }

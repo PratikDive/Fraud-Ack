@@ -38,45 +38,41 @@ public class DisputeProcessor {
     private final TransactionProcessorFactory transactionProcessorFactory;
     private final BankCode code;
 
-    
+
     public ResponseEntity<?> processHoldOnly(String token, DisputeRequestDTO request, List<TransactionDTO> txnDtos) {
         TransactionDTO txnobj = txnDtos.stream()
-        	    .filter(txn -> Objects.equals(txn.getRrn(), request.getRrnTransactionId()))
-        	    .findFirst()
-        	    .orElse(null);
-		ResponseEntity<?> holdResult = putOnHold(token, request, txnobj);
-		if (holdResult.getBody() instanceof ErrorResponseDTO) {
-			return holdResult;
-		}
+                .filter(txn -> Objects.equals(txn.getRrn(), request.getRrnTransactionId()))
+                .findFirst()
+                .orElse(null);
+        ResponseEntity<?> holdResult = putOnHold(token, request, txnobj);
+        if (holdResult.getBody() instanceof ErrorResponseDTO) {
+            return holdResult;
+        }
 
-		DisputeResponseDTO response = new DisputeResponseDTO();
-		response.setAcknowledgementNo(request.getAcknowledgementNo());
-		response.setJobId(request.getJobId());
-		response.setTransactions(List.of(holdResult.getBody()));
+        DisputeResponseDTO response = new DisputeResponseDTO();
+        response.setAcknowledgementNo(request.getAcknowledgementNo());
+        response.setJobId(request.getJobId());
+        response.setTransactions(List.of(holdResult.getBody()));
 
-		bankTransactionService.saveDisputeResponse(response, code.getCode());
-		incidentDetailsDao.updateHoldFlagToProcessed(request.getRrnTransactionId(),  code.getCode());
+        bankTransactionService.saveDisputeResponse(response, code.getCode());
+        incidentDetailsDao.updateHoldFlagToProcessed(request.getRrnTransactionId(), code.getCode());
 
-		return ResponseEntity.ok(response);
-	}
+        return ResponseEntity.ok(response);
+    }
 
-    
+
     private ResponseEntity<?> putOnHold(String token, DisputeRequestDTO request, TransactionDTO txnObj) {
-        
-            if (ProcessStatus.UNPROCESSED.getCode().equals(request.getHoldFlag())) {
-                // Apply hold if not already applied
-            	
-                HoldTransactionDTO holdTxn = holdTransactionProcessor.process(token, request, txnObj);
-                return ResponseEntity.ok(holdTxn);
-            }
-            return ResponseEntity.ok("Hold already applied");
-        } 
-        
-    
+
+        if (ProcessStatus.UNPROCESSED.getCode().equals(request.getHoldFlag())) {
+            // Apply hold if not already applied
+
+            HoldTransactionDTO holdTxn = holdTransactionProcessor.process(token, request, txnObj);
+            return ResponseEntity.ok(holdTxn);
+        }
+        return ResponseEntity.ok("Hold already applied");
+    }
 
 
-    
-    
     public ResponseEntity<?> processDispute(String token, DisputeRequestDTO request, List<TransactionDTO> transactions) {
         DisputeResponseDTO response = new DisputeResponseDTO();
         response.setAcknowledgementNo(request.getAcknowledgementNo());
@@ -88,14 +84,14 @@ public class DisputeProcessor {
         List<Object> statementTxnList = new ArrayList<>();
 
         TransactionDTO txnobj = transactions.stream()
-        	    .filter(txn -> Objects.equals(txn.getRrn(), request.getRrnTransactionId()))
-        	    .findFirst()
-        	    .orElse(null);
+                .filter(txn -> Objects.equals(txn.getRrn(), request.getRrnTransactionId()))
+                .findFirst()
+                .orElse(null);
 
         log.info("TransactionDTO txnobj : {}", txnobj);
 
 
-		ResponseEntity<?> holdResult = putOnHold(token, request, txnobj);
+        ResponseEntity<?> holdResult = putOnHold(token, request, txnobj);
 //        if (holdResult.getBody() instanceof ErrorResponseDTO) {
 //            return holdResult;
 //        }
@@ -107,13 +103,13 @@ public class DisputeProcessor {
             holdSaveResponse.setAcknowledgementNo(request.getAcknowledgementNo());
             holdSaveResponse.setJobId(request.getJobId());
             holdSaveResponse.setTransactions(holdTxnList);
-            bankTransactionService.saveDisputeResponse(holdSaveResponse,  code.getCode());
-            incidentDetailsDao.updateHoldFlagToProcessed(request.getRrnTransactionId(),  code.getCode());
+            bankTransactionService.saveDisputeResponse(holdSaveResponse, code.getCode());
+            incidentDetailsDao.updateHoldFlagToProcessed(request.getRrnTransactionId(), code.getCode());
         }
 
         // Step 2: Collect transactions if needed
 
-        double shortfall = request.getDisputeAmount() - request.getBalance();
+        double shortfall = request.getDisputeAmount() - (request.getDrBalance() != null ? request.getDrBalance() : request.getBalance());
         double remainingShortfall = shortfall;
         double cumulativeDebit = 0.0;
         double txnAmount = 0.0;
@@ -123,17 +119,16 @@ public class DisputeProcessor {
 //        transactionProcessorFactory.getProcessor()
 
         for (TransactionDTO txnObj : transactions) {
-                log.info("Starting calculating the transaction for each RRN, currently for RRN :{}",txnObj.getRrn());
+//            log.info("Starting calculating the transaction for each RRN, currently for RRN :{}", txnObj.getRrn());
 
-            if(Objects.equals(txnObj.getTransactionType(), "CHQ") || Objects.equals(txnObj.getTransactionType(), "AEPS")){
-               log.warn("SKipping transaction for CHQ and AEPS");
-                continue;
-            }
+//            if (Objects.equals(txnObj.getTransactionType(), "AEPS")) {
+//                log.warn("SKipping transaction for CHQ and AEPS");
+//                continue;
+//            }
 
             if (!startCollecting
                     && txnObj.getRrn() != null
-                    && txnObj.getRrn().equals(request.getRrnTransactionId()))
-            {
+                    && txnObj.getRrn().equals(request.getRrnTransactionId())) {
                 startCollecting = true;
             }
             if (startCollecting) {
@@ -142,14 +137,16 @@ public class DisputeProcessor {
                 if (txnObj.getIsDebit()
                         && txnObj.getRrn() != null
                         && !"N/A".equals(txnObj.getRrn())
-                        && !"null".equalsIgnoreCase(txnObj.getRrn()))
-                {
+                        && !"null".equalsIgnoreCase(txnObj.getRrn())) {
                     txnAmount = txnObj.getAmount();
                     disputeAmount = Math.min(txnAmount, remainingShortfall);
                     txnObj.setDisputeAmount(disputeAmount);
                     cumulativeDebit += txnObj.getAmount();
 
                     if (ProcessStatus.UNPROCESSED.getCode().equals(request.getStatementFlag())) {
+                        if (remainingShortfall < 500) {
+                            txnObj.setTransactionType("less than 500");
+                        }
                         log.info("Get processor : {}", txnObj.getTransactionType());
                         TransactionProcessor<? extends BaseTransactionDTO> processor =
                                 transactionProcessorFactory.getProcessor(txnObj.getTransactionType());
@@ -167,22 +164,20 @@ public class DisputeProcessor {
         }
 
 
-
-
         // Final response contains only statement transactions
         if (statementTxnList != null && !statementTxnList.isEmpty()) {
             log.info("Statement List1  : {}", statementTxnList);
-        response.setTransactions(statementTxnList);
+            response.setTransactions(statementTxnList);
 
-        log.info("Bank Code"+ code.getCode());
-        // Save final response + update flag
-        bankTransactionService.saveDisputeResponse(response,  code.getCode());
-        incidentDetailsDao.updateStatementFlagToProcessed(request.getRrnTransactionId(), code.getCode());
-        
-        
+            log.info("Bank Code" + code.getCode());
+            // Save final response + update flag
+            bankTransactionService.saveDisputeResponse(response, code.getCode());
+            incidentDetailsDao.updateStatementFlagToProcessed(request.getRrnTransactionId(), code.getCode());
+
+
         }
-        
+
         return ResponseEntity.ok(response);
-        
+
     }
 }

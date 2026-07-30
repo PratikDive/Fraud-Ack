@@ -1,4 +1,5 @@
 package com.I4C.Service;
+
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -13,14 +14,14 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class UtrEnquiryService {
-	
-private final UtrEnquiryApiService utrEnquiryApiService;
-	
-	
-	public List<IncidentDetailsDto> validateUtr(AcknowlegementCoreDetailsDto request) {
-		List<IncidentDetailsDto> validateUtr = utrEnquiryApiService.validateUtr(request);
-		return validateUtr;
-	}
-	
+
+    private final UtrEnquiryApiService utrEnquiryApiService;
+
+
+    public List<IncidentDetailsDto> validateUtr(AcknowlegementCoreDetailsDto request) {
+        List<IncidentDetailsDto> validateUtr = utrEnquiryApiService.validateUtr(request);
+        return validateUtr;
+    }
+
 
 }

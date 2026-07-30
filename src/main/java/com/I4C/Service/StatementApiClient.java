@@ -43,7 +43,7 @@ public class StatementApiClient {
 
         log.info("Branch Code" + branchCode.getBranchCode());
         List<CbsStatementRowDto> rows =
-                cbsRepository.getAccountStatement(accountNumber, transactionDate, LocalDate.parse(branchCode.getBranchCode()));
+                cbsRepository.getAccountStatement(accountNumber, branchCode.getBranchCode(), LocalDate.parse(transactionDate));
 
         log.info("CBS statement returned {} rows for account: {}",
                 rows.size(), accountNumber);

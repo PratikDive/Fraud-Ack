@@ -6,6 +6,8 @@ import java.util.List;
 import com.I4C.Dao.BankTransactionDao;
 import com.I4C.Dao.IncidentDetailsDao;
 import com.I4C.Dto.*;
+import com.I4C.Service.BankConfigService;
+import com.I4C.Service.TokenService;
 import com.I4C.exception.InvalidRrnException;
 import com.I4C.utils.I4CErroRequestMapping;
 import com.I4C.utils.RrnStatus;
@@ -31,9 +33,9 @@ public class UtrEnquiryApiService {
 	private final BankTransactionDao bankTransactionDao;
 	private final IncidentDetailsDao incidentDetailsDao;
 	private final BankCode bankCode;
+	private final BankConfigService bankConfigService;
+	private final TokenService tokenService;
 
-	@Value("${api.utr.url}")
-	String url;
 	UtrEnquiryResponseDto utrEnquiryResponseDto = new UtrEnquiryResponseDto();
 	ObjectMapper obj = new ObjectMapper();
 
@@ -41,7 +43,7 @@ public class UtrEnquiryApiService {
 		List<IncidentDetailsDto> validUtr = new ArrayList<>();
 		List<IncidentDetailsDto> invalidUtr = new ArrayList<>();
 
-		String token = TokenApiService.token;
+		String token = tokenService.getToken(TokenApiService.token);
 		String regex = "^[a-zA-Z0-9]{16,22}$";
 		String   utr = null;
 
@@ -61,11 +63,12 @@ public class UtrEnquiryApiService {
 				// TODO Auto-generated catch block
 				e.printStackTrace();
 			}
+
+			String url = bankConfigService.getByBankCode(bankCode.getCode()).getUtrUrl();
 			utrEnquiryResponseDto = webClient.post().uri(url).header("Authorization", "Bearer " + token)
 					.bodyValue(maptoUtrEnquiryDto).retrieve().bodyToMono(UtrEnquiryResponseDto.class).block();
 
 			if ("SUCCESS".equals(utrEnquiryResponseDto.getStatus())) {
-
 				validUtr.add(incidentDetailsDto);
 			} else {
 				invalidUtr.add(incidentDetailsDto);

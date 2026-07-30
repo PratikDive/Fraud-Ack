@@ -18,7 +18,7 @@ public class NeftIfscResponseDto {
     private Response response;
 
     @Data
-    public static class Response{
+    public static class Response {
 
         @JsonProperty("DfltStr1")
         private String DfltStr1;
@@ -67,7 +67,6 @@ public class NeftIfscResponseDto {
 
         @JsonProperty("DfltStr15")
         private String DfltStr15;
-
 
 
     }

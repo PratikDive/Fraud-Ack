@@ -39,10 +39,10 @@ public class ApiFailureProcessor implements ErrorProcessor<ErrorTransactionDTO> 
 
         return errorResponse;
     }
-    
 
-	public void processFailure(DisputeRequestDTO request, String message, int i) {
-		// TODO Auto-generated method stub
-		
-	}
+
+    public void processFailure(DisputeRequestDTO request, String message, int i) {
+        // TODO Auto-generated method stub
+
+    }
 }

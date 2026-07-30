@@ -12,9 +12,8 @@ public class PaymentServiceFactory {
     private final NeftService neftService;
     private final RtgsService rtgsService;
     private final ImpsService impsService;
-    private final UpiService  upiService;
+    private final UpiService upiService;
     private final AtmService atmService;
-
 
 
     public PaymentService getService(String transferType) {

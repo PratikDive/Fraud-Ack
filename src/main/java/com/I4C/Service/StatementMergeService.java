@@ -93,9 +93,9 @@ public class StatementMergeService {
 
         // Debug — add temporarily to verify groups
         groupedByJrnl.forEach((jrnlNo, groupRows) -> {
-            log.info("JRNL_NO: {} → {} rows", jrnlNo, groupRows.size());
-            groupRows.forEach(r -> log.info("  tranType={}, narration={}",
-                    r.getTranType(), r.getNarration()));
+//            log.info("JRNL_NO: {} → {} rows", jrnlNo, groupRows.size());
+//            groupRows.forEach(r -> log.info("  tranType={}, narration={}",
+//                    r.getTranType(), r.getNarration()));
         });
 
         List<MergedTransaction> transactions = new ArrayList<>();
@@ -210,7 +210,7 @@ public class StatementMergeService {
         if (narration == null || narration.isBlank()) return null;
 
         String trimmed = narration.trim();
-        String upper   = trimmed.toUpperCase();
+        String upper = trimmed.toUpperCase();
 
         // ── IMPS: "IMPS/610919024492/..." or "IMPS 610919024492 ..." ──────
         if (upper.startsWith("IMPS")) {
@@ -218,6 +218,7 @@ public class StatementMergeService {
             Pattern slashPattern = Pattern.compile("IMPS[/ ]+([0-9]{9,12})");
             Matcher m = slashPattern.matcher(upper);
             if (m.find()) {
+                log.info("IMPS trace RRN found in statement " + m);
                 return new String[]{"IMPS", m.group(1)};
             }
         }
@@ -265,7 +266,9 @@ public class StatementMergeService {
     private String extractNumericRrn(String narration) {
         Pattern p = Pattern.compile("\\b(\\d{9,12})\\b");
         Matcher m = p.matcher(narration);
-        if (m.find()) return m.group(1);
+        if (m.find()){
+            log.info("UPI trace RRN found in statement " + m);
+            return m.group(1);}
         return null;
     }
 

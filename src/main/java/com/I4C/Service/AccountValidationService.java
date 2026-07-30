@@ -12,17 +12,17 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AccountValidationService {
 
-	private final AccountValidationApiService accountValidationApiService;
+    private final AccountValidationApiService accountValidationApiService;
 
-	@Value("${sponsor.bank.accountValidation}")
-	String bankName;
+    @Value("${sponsor.bank.accountValidation}")
+    String bankName;
 
-	public AccountValidationApiResponse<?> accountValidate(AcknowlegementCoreDetailsDto PendingRequest,BankDetailsDto bankDetailsDto) {
-		 
+    public AccountValidationApiResponse<?> accountValidate(AcknowlegementCoreDetailsDto PendingRequest, BankDetailsDto bankDetailsDto) {
 
- AccountValidationApiResponse<?> validateAccountNumber = accountValidationApiService.validateAccountNumber(PendingRequest,bankDetailsDto);
 
-		return validateAccountNumber;
-	}
+        AccountValidationApiResponse<?> validateAccountNumber = accountValidationApiService.validateAccountNumber(PendingRequest, bankDetailsDto);
+
+        return validateAccountNumber;
+    }
 
 }

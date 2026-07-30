@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.I4C.Dao.AcknowledgmentCoreDetailsDao1;
 import com.I4C.Dao.IncidentDetailsDao;
 import com.I4C.Repository.CbsRepository;
 import com.I4C.Service.OrchestrationService;
@@ -47,6 +48,7 @@ public class RrnValidationApiService {
 	private final BankTransactionDao bankTransactionDao;
 	private final IncidentDetailsDao incidentDetailsDao;
 	private final CbsRepository cbsRepository;
+	private final AcknowledgmentCoreDetailsDao1 acknowledgmentCoreDetailsDao;
 
 	@Value("${api.rrn.validation.url}")
 	String url;
@@ -177,8 +179,9 @@ public List<IncidentDetailsDto> validateRrn(AcknowlegementCoreDetailsDto Pending
 	for (IncidentDetailsDto rrn : listOfIncidentDetails) {
 
 		try {
+			log.info("RRN validating before query " + rrn.getRrn());
 			boolean isValid = cbsRepository.validateRrn(rrn.getRrn());
-
+			log.info("RRN validating " + rrn.getRrn());
 			if (isValid) {
 				validRrNumber.add(rrn);
 				log.info("Valid RRN: {}", rrn.getRrn());
@@ -208,6 +211,8 @@ public List<IncidentDetailsDto> validateRrn(AcknowlegementCoreDetailsDto Pending
 				i4cErroRequestMapping.mapToDtoForRrnValidation(ex, invalidRrNumber, PendingRequest);
 		bankTransactionDao.insertExceptionTransaction(
 				mapToDtoForRrnValidation, PendingRequest.getPayerBankCode());
+		acknowledgmentCoreDetailsDao.updateResponseFlagToPending(PendingRequest.getAcknowledgementNo(),PendingRequest.getPayerBankCode(), PendingRequest.getPayerAccountNumber());
+
 
 	}
 

@@ -4,6 +4,8 @@ import java.util.List;
 
 import com.I4C.Dao.AcknowledgmentCoreDetailsDao1;
 import com.I4C.Dto.*;
+import com.I4C.Service.BankConfigService;
+import com.I4C.Service.TokenService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +38,10 @@ public class AccountValidationApiService {
 	String url;
 	@Value("${sponsor.bank.accountValidation}")
 	String bankName;
+	private final TokenService tokenService;
+
+	private final BankConfigService configService;
+	private final BankCode bankCode;
 
 	public AccountValidationApiResponse<?> validateAccountNumber(AcknowlegementCoreDetailsDto PendingRequest,
 			BankDetailsDto bankDetailsDto) {
@@ -156,9 +162,15 @@ public class AccountValidationApiService {
 
 		log.info("Request for account validation dto: {}",accountValidationReqDto.toString());
 
+		fullUrl =configService.getByBankCode(bankCode.getCode()).getAccountValidationUrl();
+
+		log.info("Account Validation URL: " + fullUrl);
+
+		String token = tokenService.getToken(TokenApiService.token);
+		log.info("Token for Account Validation: {} ", token);
 
 		try {
-			responseEntity = webClient.post().uri(fullUrl).header("Authorization", "Bearer " + TokenApiService.token)
+			responseEntity = webClient.post().uri(fullUrl).header("Authorization", "Bearer " + token)
 					.bodyValue(accountValidationReqDto).retrieve()
 					.toEntity(new ParameterizedTypeReference<AccountValidationApiResponse<JsonNode>>() {
 					}).block();

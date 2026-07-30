@@ -5,11 +5,14 @@ import com.I4C.Dto.*;
 import com.I4C.exception.ServerDownException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.HttpHeaders;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 @Service
@@ -18,20 +21,14 @@ public class UpiService implements PaymentService {
 
     private final WebClient webClient;
 
-    @Value("${api.mobileWare.upi.url}")
-    private String upiMobileWareUrl;
+    @Autowired
+    private BankConfigService bankConfigService;
 
-    @Value("${api.olive.upi.url}")
-    private String oliveUrl;
+    @Autowired
+    private BankCode bankContext;
 
-    @Value("${api.mobileWare.upi.header}")
-    private String header;
-
-    private final BankCode bankCode;
-
-    public UpiService(WebClient webClient, BankCode bankCode) {
+    public UpiService(WebClient webClient) {
         this.webClient = webClient;
-        this.bankCode = bankCode;
     }
 
     @Override
@@ -39,93 +36,73 @@ public class UpiService implements PaymentService {
 
 //        if (bankCode.getCode() == 1073 || bankCode.getCode() == 214) {
 
-//            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-//            String date = transactionDTO.getTransactionDate().format(formatter);
+        LocalDateTime transactionDate = transactionDTO.getTransactionDate();
 
-//            if(date.isEmpty()){
-               String date = "2026-04-19";
-//            }
+        String formattedDate = transactionDate.format(
+                DateTimeFormatter.ofPattern("yyyy-MM-dd")
+        );
 
-
-            UpiRequestDto request = UpiRequestDto.builder()
-                    .rrn(transactionDTO.getRrn())
-                    .date(date)
-                    .amount(String.valueOf(transactionDTO.getAmount()))
-                    .payeeVpa(transactionDTO.getUpiHandle())
-                    .build();
-
-//            UpiRequestDto request = UpiRequestDto.builder()
-//                    .rrn("672467011443")
-//                    .date("2026-04-19")
-//                    .amount("1000.00")
-//                    .payeeVpa("7096063185-3@ybl")
-//                    .build();
-
-            log.info("Calling UPI API for RRN: {}, txnDate: {}", transactionDTO.getRrn(), transactionDTO.getTransactionDate());
+        log.info("Formatted transaction date: {}", formattedDate);
 
 
-            UpiApiResponse response = webClient.post()
-                    .uri(upiMobileWareUrl)
-                    .header(HttpHeaders.AUTHORIZATION, header)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(request)
-                    .retrieve()
-                    .bodyToMono(UpiApiResponse.class)
-                    .block();
+        UpiRequestDto request = UpiRequestDto.builder()
+                .rrn(transactionDTO.getRrn())
+                .date(formattedDate)
+                .amount(String.format("%.2f", transactionDTO.getAmount()))
+                .payeeVpa(transactionDTO.getUpiHandle())
+                .build();
 
-        log.info("UPI API response {}",response);
+        log.info("UPI request " + request);
 
-            if (response == null) {
-                log.error("UPI response returned null for RRN : {}", transactionDTO.getRrn());
-                throw new ServerDownException("60004", "UPI response returned null for RRN: " + transactionDTO.getRrn());
-            }
+        log.info("Calling UPI API for RRN: {}, txnDate: {}", transactionDTO.getRrn(), transactionDTO.getTransactionDate());
 
-//            if (!"SUCCESS".equalsIgnoreCase(response.getStatus())) {
-//                log.error("IMPS Api failed for RRN: {}. Code: {}. Message: {}", transactionDTO.getRrn()
-//                        , response.getErrorCode(), response.getErrorMsg());
-//                throw new ServerDownException("60004", "IMPS API failed: " + response.getErrorMsg());
-//            }
+        String upiMobileWareUrl = bankConfigService.getByBankCode(bankContext.getCode()).getUpiMobileWareUrl();
+        String header = bankConfigService.getByBankCode(bankContext.getCode()).getUpiMobileWareHeader();
+
+        log.info("UPI URL " + upiMobileWareUrl);
+
+        UpiApiResponse response = webClient.post()
+                .uri(upiMobileWareUrl)
+                .header(HttpHeaders.AUTHORIZATION, header)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(UpiApiResponse.class)
+                .block();
+
+        log.info("UPI API response {}", response);
+
+        if (response == null) {
+            log.error("UPI response returned null for RRN : {}", transactionDTO.getRrn());
+            throw new ServerDownException("60004", "UPI response returned null for RRN: " + transactionDTO.getRrn());
+        }
+
+        if (!"SUCCESS".equalsIgnoreCase(response.getStatus())) {
+            log.error("UPI Api failed for RRN: {}. Code: {}. Message: {}", transactionDTO.getRrn()
+                    , response.getErrorCode(), response.getErrorMsg());
+            throw new ServerDownException("60004", "UPI API failed: " + response.getErrorMsg());
+        }
 
         TransactionResponseDTO responseDTO = new TransactionResponseDTO();
 
         if ("3".equals(response.getErrorCode()) ||
                 "No records found".equals(response.getErrorMsg())) {
-            for (UpiApiResponse.TransactionDetails txn : response.getTransactionDetails()) {
-                responseDTO.setAccountNumber("118005656410");
-                responseDTO.setIfsc("GSCB0BKD016");
-
-            }
+            log.error("UPI Api failed for RRN: {}. Code: {}. Message: {}", transactionDTO.getRrn()
+                    , response.getErrorCode(), response.getErrorMsg());
+            throw new ServerDownException("60004", "UPI API failed: " + response.getErrorMsg());
         }
 
 
         if ("0".equals(response.getErrorCode()) ||
                 "SUCCESS".equals(response.getErrorMsg())) {
             for (UpiApiResponse.TransactionDetails txn : response.getTransactionDetails()) {
-
-                if(txn.getPayeeAccountNumber() == null || txn.getPayeeAccountNumber().isEmpty()){
-                    responseDTO.setAccountNumber("118005656410");
-                }
-                else {
-                    responseDTO.setAccountNumber(txn.getPayeeAccountNumber());
-                }
-
-                if (txn.getIfscCode() == null || txn.getIfscCode().isEmpty()){
-                    responseDTO.setIfsc("GSCB0BKD016");
-                }
-                else {
-                    responseDTO.setIfsc(txn.getIfscCode());
-                }
-
-//                if (txn.getPayeeBank() != null && !txn.getPayeeBank().isEmpty()) {
-//                    responseDTO.setBank(txn.getPayeeBank());
-//                }
+                responseDTO.setAccountNumber(txn.getPayeeAccountNumber() != null ? txn.getPayeeAccountNumber() : null);
+                responseDTO.setIfsc(txn.getIfscCode() != null ? txn.getIfscCode() : null);
             }
 
         }
 
-
-
-            return responseDTO;
+        return responseDTO;
 //        }
 
 //        else {

@@ -20,7 +20,7 @@ import jakarta.persistence.UniqueConstraint;
 
 @Entity
 @Table(
-    name = "incident_details_1",
+    name = "INCIDENT_DETAILS_1",
     uniqueConstraints = @UniqueConstraint(columnNames = {"rrn", "amount"})
 )
 @Data

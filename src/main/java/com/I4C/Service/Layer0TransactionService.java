@@ -29,8 +29,8 @@ public class Layer0TransactionService {
     private final BankCode code;
 
     public ResponseEntity<?> layer0ProcessDispute(DisputeRequestDTO disputeRequest, String token) throws ServerDownException {
-        
-            String formattedDate = formatTransactionDate(disputeRequest.getTransactionDate());
+
+        String formattedDate = formatTransactionDate(disputeRequest.getTransactionDate());
 
         List<CbsStatementRowDto> statementRows =
                 apiClient.fetchStatements(disputeRequest);
@@ -38,18 +38,18 @@ public class Layer0TransactionService {
                 statementMergeService.mergeTransactions(statementRows);
         log.info("MergedStatement : " + mergedStatement);
 
-            List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
+        List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
 
-            ResponseEntity<?> disputeResponse = layer0DisputeProcessor.layer0ProcessDispute(
-                    token, disputeRequest, txnDtos);
+        ResponseEntity<?> disputeResponse = layer0DisputeProcessor.layer0ProcessDispute(
+                token, disputeRequest, txnDtos);
 
-            if (disputeResponse.getStatusCode().is2xxSuccessful() && disputeResponse.getBody() instanceof DisputeResponseDTO) {
-                bankTransactionService.saveDisputeResponse((DisputeResponseDTO) disputeResponse.getBody(),  code.getCode());
-            }
+        if (disputeResponse.getStatusCode().is2xxSuccessful() && disputeResponse.getBody() instanceof DisputeResponseDTO) {
+            bankTransactionService.saveDisputeResponse((DisputeResponseDTO) disputeResponse.getBody(), code.getCode());
+        }
 
-            return disputeResponse;
+        return disputeResponse;
 
-        
+
     }
 
     private String formatTransactionDate(String transactionDateStr) {

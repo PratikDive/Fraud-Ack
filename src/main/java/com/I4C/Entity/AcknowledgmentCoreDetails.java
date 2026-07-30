@@ -25,7 +25,7 @@ import lombok.Data;
 
 
 @Entity
-@Table(name = "ack_core_details_1")
+@Table(name = "ACK_CORE_DETAILS_1")
 @Data
 public class AcknowledgmentCoreDetails implements Serializable {
 

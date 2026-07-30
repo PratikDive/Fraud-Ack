@@ -124,7 +124,10 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
 					ps.setString(3, bankTransaction.getRootRrnTransactionId());
 					ps.setInt(4, bankTransaction.getRootBankId());
 					ps.setBigDecimal(5, bankTransaction.getAmount());
-					ps.setObject(6, bankTransaction.getTransactionDatetime());
+//					ps.setObject(6, bankTransaction.getTransactionDatetime());
+					ps.setTimestamp(6, bankTransaction.getTransactionDatetime() != null
+							? Timestamp.valueOf(bankTransaction.getTransactionDatetime())
+							: null);
 					ps.setBigDecimal(7, bankTransaction.getDisputedAmount());
 					ps.setString(8, bankTransaction.getRemarks());
 					ps.setString(9, bankTransaction.getStatusCode());
@@ -159,7 +162,7 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
                 code.getCode(),
                 txn.getRootAccountNumber(),
                 txn.getAmount(),
-                txn.getTransactionDatetime(),
+                txn.getTransactionDatetime() != null ? Timestamp.valueOf(txn.getTransactionDatetime()) : null,
                 txn.getDisputedAmount(),
                 txn.getRemarks(),
                 txn.getStatusCode(),
@@ -169,17 +172,30 @@ public class BankTransactionDaoImpl implements BankTransactionDao {
         );
     }
 
-	@Override
-	public int areAllProcessed(String ackNo ,int bankcode) {
-		
-		String tableName = "INCIDENT_DETAILS_" + bankcode;
+//	@Override
+//	public int areAllProcessed(String ackNo ,int bankcode) {
+//
+//		String tableName = "incident_details_" + bankcode;
+//
+//	    String sql = "SELECT COUNT(*)  from " + tableName  +
+//                " WHERE ACKNOWLEDGEMENT_NO = ? " +
+//                "AND STATUS_FLAG <> 'PROCESSED'";
+//	   return jdbcTemplate.queryForObject(sql, Integer.class, ackNo);
+//
+//	}
 
-	    String sql = "SELECT COUNT(*)  from " + tableName  +
-                " WHERE ACKNOWLEDGEMENT_NO = ? " +
-                "AND STATUS_FLAG <> 'PROCESSED'";
-	   return jdbcTemplate.queryForObject(sql, Integer.class, ackNo);
-		
+	@Override
+	public int areAllProcessed(String ackNo, int bankcode) {
+
+		String tableName = "incident_details_" + bankcode;
+
+		String sql = "SELECT COUNT(*) FROM " + tableName +
+				" WHERE ACKNOWLEDGEMENT_NO = ? " +
+				"AND STATUS_FLAG <> 'PROCESSED'";
+
+		return jdbcTemplate.queryForObject(sql, Integer.class, ackNo);
 	}
+
 
 //	@Override
 //	public void updateHoldFlagToProcessed(String acknowledgementNo, int bankCode) {
