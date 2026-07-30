@@ -29,39 +29,38 @@ public class TransactionService {
     private final StatementApiClient apiClient;
     private final StatementMergeService statementMergeService;
 
-  //ONLY HOLD
-    public ResponseEntity<?> processOnlyHoldStatement(DisputeRequestDTO request, String token)  {
-                    // Always build statements first to get txnDtos
+    //ONLY HOLD
+    public ResponseEntity<?> processOnlyHoldStatement(DisputeRequestDTO request, String token) {
+        // Always build statements first to get txnDtos
 
         List<CbsStatementRowDto> statementRows =
                 apiClient.fetchStatements(request);
         MergedStatement mergedStatement =
                 statementMergeService.mergeTransactions(statementRows);
-        log.info("MergedStatement : " + mergedStatement);
+//        log.info("MergedStatement : " + mergedStatement);
 
 
-            List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
+        List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
 
-            request.setIfscCode(mergedStatement.getIfscCode());
+        request.setIfscCode(mergedStatement.getIfscCode());
 
-            // Delegate to disputeProcessor with txnDtos
-            return disputeProcessor.processHoldOnly(token, request, txnDtos);
+        // Delegate to disputeProcessor with txnDtos
+        return disputeProcessor.processHoldOnly(token, request, txnDtos);
 
-        } 
-    
+    }
 
-    
+
     //HOLD + STATEMENT
     public ResponseEntity<?> processDispute(DisputeRequestDTO disputeRequest, String token) {
         try {
-            
+
             if ("UNPROCESSED".equals(disputeRequest.getStatementFlag())) {
                 // Statements not yet fetched → run full statement flow
                 List<CbsStatementRowDto> statementRows =
                         apiClient.fetchStatements(disputeRequest);
                 MergedStatement mergedStatement =
                         statementMergeService.mergeTransactions(statementRows);
-                log.info("MergedStatement : " + mergedStatement);
+//                log.info("MergedStatement : " + mergedStatement);
 
                 List<TransactionDTO> txnDtos = statementMergeService.convertToTransactionDTOs(mergedStatement.getTransactions());
 
@@ -76,13 +75,13 @@ public class TransactionService {
             }
 
         } catch (IllegalStateException ex) {
-        	log.info("STATEMENT API  :- {}", ex.getMessage());
+            log.info("STATEMENT API  :- {}", ex.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ErrorResponseDTO("FAILED", "Illegal state: " + ex.getMessage(), 400));
         }
     }
-    
-    
+
+
     //STATEMENT REQUEST
     private StatementRequest buildStatementRequest(DisputeRequestDTO disputeRequest) {
         StatementRequest request = new StatementRequest();
@@ -105,7 +104,7 @@ public class TransactionService {
         return request;
     }
 
-    
+
     //FETCH STATEMENT
 //    private StatementResponse fetchStatementsWithRetry(String token, StatementRequest request, DisputeRequestDTO disputeRequest) {
 //        try {

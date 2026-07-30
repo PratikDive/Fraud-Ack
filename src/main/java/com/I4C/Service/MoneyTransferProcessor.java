@@ -1,6 +1,7 @@
 package com.I4C.Service;
 
 import com.I4C.Dto.*;
+import com.I4C.Repository.BankIfscDetailsRepo;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,14 @@ import org.springframework.web.client.HttpClientErrorException;
 //@RequiredArgsConstructor
 public class MoneyTransferProcessor implements TransactionProcessor<MoneyTransferDTO> {
 
+    @Autowired
+    private BankConfigService configService;
+
+    @Autowired
+    private BankCode bankCode;
+
+    @Autowired
+    private BankIfscDetailsRepo ifscDetailsRepo;
 
     private final PaymentServiceFactory paymentServiceFactory;
     private final NeftIfscService neftIfscService;
@@ -37,118 +46,64 @@ public class MoneyTransferProcessor implements TransactionProcessor<MoneyTransfe
         this.tokenService = tokenService;
     }
 
-
-
-
-
     @Override
     public MoneyTransferDTO process(String token, DisputeRequestDTO request, TransactionDTO txnObj) {
         MoneyTransferDTO transferTxn = new MoneyTransferDTO();
         transferTxn.setRrnTransactionId(txnObj.getRrn());
 
-        //for other payment modes like IMPS and UPI
-        transferTxn.setPayeeBank("SBI");
-        transferTxn.setPayeeBankCode(36);
+        if ("NEFT".equalsIgnoreCase(txnObj.getTransactionType())
+                || "RTGS".equalsIgnoreCase(txnObj.getTransactionType())
+                || "IMPS".equalsIgnoreCase(txnObj.getTransactionType())
+                || "UPI".equalsIgnoreCase((txnObj.getTransactionType()))) {
 
-
-        //For Setting Bank Name And Bank Code
-
-
-
-        if ("NEFT".equalsIgnoreCase(txnObj.getTransactionType()) 
-            || "RTGS".equalsIgnoreCase(txnObj.getTransactionType())
-        || "IMPS".equalsIgnoreCase(txnObj.getTransactionType())
-        || "UPI".equalsIgnoreCase((txnObj.getTransactionType()))){
-            
             PaymentService service = paymentServiceFactory.getService(txnObj.getTransactionType());
             TransactionResponseDTO accountAndIfsc = null;
             try {
-                 accountAndIfsc = service.fetchAccountAndIfsc(tokenService.getToken(request), txnObj, request);
-            }catch (HttpClientErrorException.Unauthorized e){
+                accountAndIfsc = service.fetchAccountAndIfsc(token, txnObj, request);
+            } catch (HttpClientErrorException.Unauthorized e) {
                 tokenService.invalidateToken();
-                accountAndIfsc = service.fetchAccountAndIfsc(tokenService.getToken(request), txnObj, request);
+                accountAndIfsc = service.fetchAccountAndIfsc(token, txnObj, request);
             }
-
 
             transferTxn.setPayeeAccountNumber(accountAndIfsc.getAccountNumber());
             transferTxn.setIfscCode(accountAndIfsc.getIfsc());
-            if(accountAndIfsc.getBank() != null) {
-                transferTxn.setPayeeBank(accountAndIfsc.getBank());
-            }
 
-            if ("NEFT".equalsIgnoreCase(txnObj.getTransactionType())){
-                NeftIfscResponseDto responseDto = neftIfscService.responseDto(tokenService.getToken(request), accountAndIfsc.getIfsc());
-                if(responseDto.getResponse().getBankName() == null || responseDto.getResponse().getBankName().isEmpty()) {
-                    transferTxn.setPayeeBank("SBI");
-                }
-                else {
-                    transferTxn.setPayeeBank(responseDto.getResponse().getBankName());
-                }
-
-                if(responseDto.getResponse().getBankCode() == null || responseDto.getResponse().getBankCode().isEmpty()) {
-                    transferTxn.setPayeeBankCode(36);
-                }
-                else {
-                    transferTxn.setPayeeBankCode(Integer.parseInt(responseDto.getResponse().getBankCode()));
-                }
-
-
-            }
-
-            if ("RTGS".equalsIgnoreCase(txnObj.getTransactionType())){
-                RtgsIfscResponseDto responseDto = rtgsIfsService.responseDto(tokenService.getToken(request), accountAndIfsc.getIfsc());
-
-                if(responseDto.getResponse().getBankName() == null || responseDto.getResponse().getBankName().isEmpty()) {
-                    transferTxn.setPayeeBank("SBI");
-                }
-                else {
-                    transferTxn.setPayeeBank(responseDto.getResponse().getBankName());
-                }
-
-                if(responseDto.getResponse().getBankCode() == null || responseDto.getResponse().getBankCode().isEmpty()) {
-                    transferTxn.setPayeeBankCode(36);
-                }
-                else {
-                    transferTxn.setPayeeBankCode(Integer.parseInt(responseDto.getResponse().getBankCode()));
-                }
-//                transferTxn.setPayeeBank(responseDto.getResponse().getBankName());
-//                transferTxn.setPayeeBankCode(Integer.parseInt(responseDto.getResponse().getBankCode()));
-            }
+//            if ("NEFT".equalsIgnoreCase(txnObj.getTransactionType())) {
+//                NeftIfscResponseDto responseDto = neftIfscService.responseDto(tokenService.getToken(request), accountAndIfsc.getIfsc());
+//                transferTxn.setPayeeBank(responseDto.getResponse().getBankName() != null ? responseDto.getResponse().getBankName() : null);
+//                transferTxn.setPayeeBankCode(Integer.parseInt(responseDto.getResponse().getBankCode() != null ? responseDto.getResponse().getBankCode() : "0"));
+//            }
+//
+//            if ("RTGS".equalsIgnoreCase(txnObj.getTransactionType())) {
+//                RtgsIfscResponseDto responseDto = rtgsIfsService.responseDto(tokenService.getToken(request), accountAndIfsc.getIfsc());
+//                transferTxn.setPayeeBank(responseDto.getResponse().getBankName() != null ? responseDto.getResponse().getBankName() : null);
+//                transferTxn.setPayeeBankCode(Integer.parseInt(responseDto.getResponse().getBankCode() != null ? responseDto.getResponse().getBankCode() : "0"));
+//
+//            }
 
         }
 
+//        BankDetailsDto dto = configService.getByBankCode(bankCode.getCode());
+//        BankCodeDetailsDto details =  configService.getDetailsByBankUrlCode(dto.getBankUrlCode());
 
+        BankIfscDetailsDto bankDetails  =  ifscDetailsRepo.getBankDetails(transferTxn.getIfscCode());
+        //for other payment modes like IMPS and UPI
+        transferTxn.setPayeeBank(bankDetails.getCode() != null ? bankDetails.getCode() : "NA");
+        transferTxn.setPayeeBankCode(bankDetails.getBankId());
 
         transferTxn.setAmount(txnObj.getAmount());
         transferTxn.setTransactionDatetime(request.getTransactionDateTime());
         transferTxn.setDisputedAmount(txnObj.getDisputeAmount());
         transferTxn.setPhoneNumber(request.getMobileNumber());
-        transferTxn.setEmail("abc@gmail.com");
-//        transferTxn.setPanNumber(request.getPanNumber());
-        transferTxn.setPanNumber("GOUPD2779Q");
+//        transferTxn.setEmail("");
+        transferTxn.setPanNumber(request.getPanNumber());
         transferTxn.setRootAccountNumber(request.getAccountNumber());
         transferTxn.setRootRrnTransactionId(request.getRrnTransactionId());
-//        transferTxn.setRootBankId(request.getBankCode());
-        transferTxn.setRootBankId(541);
-        transferTxn.setRemarks("Successfully added");
+        transferTxn.setRootBankId(request.getBankCode());
+        transferTxn.setRemarks(request.getCheckBalance().contains("DR") ? "negative effective balance" : "Successfully added");
         transferTxn.setRootEffectiveBalance(request.getBalance());
-        if (request.getIfscCode() ==null || request.getIfscCode().isEmpty()){
-            transferTxn.setRootIfscCode("IFSC18454");
-        }
-        else {
-            transferTxn.setRootIfscCode(request.getIfscCode());
-        }
-
+        transferTxn.setRootIfscCode(request.getIfscCode());
         transferTxn.setType(txnObj.getTransactionType());
-
-        if(transferTxn.getPayeeAccountNumber() == null){
-            transferTxn.setPayeeAccountNumber("118036987412");
-        }
-
-        if (transferTxn.getIfscCode() == null){
-            transferTxn.setIfscCode("IFSC4105");
-        }
-
 
 
         return transferTxn;

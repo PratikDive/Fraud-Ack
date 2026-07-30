@@ -1,5 +1,6 @@
 package com.I4C.Dto;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +18,10 @@ public class MergedTransaction {
     private String balance;
     private String ifscCode;
     private Boolean IsDebit;
-
+    private LocalDate transactionDate;
+    private String atmTime;
+    private String atmTerminalNo;
+    private String payeeVpa;
     @Override
     public String toString() {
         String rrnLabel;

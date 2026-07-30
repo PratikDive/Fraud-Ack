@@ -15,4 +15,10 @@ public class TransactionResponseDTO {
     private String email;
     private String remarks;
 
+    private String mid;
+    private String tid;
+    private String approval_code;
+    private String merchant_name;
+    private String pos_transaction_id;
+
 }

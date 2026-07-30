@@ -67,7 +67,7 @@ public class ModelMapperConfig {
             m.map(src -> LocalDateTime.now(), BankTransaction::setLastUpdatedTime);
             m.map(MoneyTransferDTO::getType, BankTransaction::setType);
         });
-        
+
         mapper.typeMap(ErrorTransactionDTO.class, BankTransaction.class).addMappings(m -> {
             m.map(ErrorTransactionDTO::getRootRrnTransactionId, BankTransaction::setRootRrnTransactionId);
             m.map(ErrorTransactionDTO::getRootBankid, BankTransaction::setRootBankId);

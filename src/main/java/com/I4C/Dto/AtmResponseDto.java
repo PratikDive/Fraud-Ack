@@ -18,4 +18,11 @@ public class AtmResponseDto {
     private String pan_number;
 
 
+    private String mid;
+    private String tid;
+    private String approval_code;
+    private String merchant_name;
+    private String pos_transaction_id;
+
+
 }

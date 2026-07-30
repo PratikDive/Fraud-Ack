@@ -20,34 +20,34 @@ import static java.lang.Long.*;
 public class BalanceEnquiryService {
 
 
-	private final TokenApiService tokenApiService;
-	private final BalanceEnquiryApiService apiService;
-	private final BalanceEnquiryApiService balanceEnquiryService;
+    private final TokenApiService tokenApiService;
+    private final BalanceEnquiryApiService apiService;
+    private final BalanceEnquiryApiService balanceEnquiryService;
 
-	@Value("${sponser.bank}")
-	String bankName;
-	public BalanceEnquiryApiResponseDto getBalance(AcknowlegementCoreDetailsDto PendingRequest) {
+    @Value("${sponser.bank}")
+    String bankName;
+
+    public BalanceEnquiryApiResponseDto getBalance(AcknowlegementCoreDetailsDto PendingRequest) {
         long accountNumber = parseLong(PendingRequest.getPayerAccountNumber());
 //		long accountNumber = 118012673675L;
 
-	//	TokenResponseDto Token = tokenApiService.generateToken(bankName);
-		BalanceEnquiryRequestDto getbalanceFetchPayload =getbalanceFetchPayload(accountNumber);
-		//309000512392L
-	 BalanceEnquiryApiResponseDto fetchBalance2 = balanceEnquiryService.fetchBalance2(HttpMethod.POST, getbalanceFetchPayload,  bankName,PendingRequest);
-		System.out.println(fetchBalance2);
-		return fetchBalance2;
-		
-	}
-	
-	
-	private BalanceEnquiryRequestDto getbalanceFetchPayload(long accountNo) {
-		BalanceEnquiryRequestDto shortEnquiryRequest = new BalanceEnquiryRequestDto();
-		shortEnquiryRequest.setAcctNum(accountNo);
-		shortEnquiryRequest.setEnquiryOptn1("1");
-		shortEnquiryRequest.setDfltInt1(0);
-		shortEnquiryRequest.setDfltInt2(0);
-		shortEnquiryRequest.setDfltStr1("");
-	//	log.info("balance fetch api request body is ",shortEnquiryRequest);
-		return shortEnquiryRequest;
-	}
+        //	TokenResponseDto Token = tokenApiService.generateToken(bankName);
+        BalanceEnquiryRequestDto getbalanceFetchPayload = getbalanceFetchPayload(accountNumber);
+        //309000512392L
+        BalanceEnquiryApiResponseDto fetchBalance2 = balanceEnquiryService.fetchBalance2(HttpMethod.POST, getbalanceFetchPayload, bankName, PendingRequest);
+        return fetchBalance2;
+
+    }
+
+
+    private BalanceEnquiryRequestDto getbalanceFetchPayload(long accountNo) {
+        BalanceEnquiryRequestDto shortEnquiryRequest = new BalanceEnquiryRequestDto();
+        shortEnquiryRequest.setAcctNum(accountNo);
+        shortEnquiryRequest.setEnquiryOptn1("1");
+        shortEnquiryRequest.setDfltInt1(0);
+        shortEnquiryRequest.setDfltInt2(0);
+        shortEnquiryRequest.setDfltStr1("");
+        //	log.info("balance fetch api request body is ",shortEnquiryRequest);
+        return shortEnquiryRequest;
+    }
 }

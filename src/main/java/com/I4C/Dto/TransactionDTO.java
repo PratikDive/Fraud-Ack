@@ -17,4 +17,10 @@ public class TransactionDTO {
     private double disputeAmount;
     private String terminalNumber;
 
+    // ADD to existing TransactionDTO fields:
+
+    private String atmTime;
+    private String atmTerminalNo;
+    private String payeeVpa;
+
 }

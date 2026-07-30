@@ -1,6 +1,7 @@
 package com.I4C.Implementation;
 
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -71,7 +72,7 @@ public class AcknowlegementDetailsDaoImpl implements AcknowledgmentCoreDetailsDa
 				LEFT JOIN %s b
 				  ON  a.job_id = b.job_id
 				WHERE a.response_flag = 'UNPROCESSED'
-				AND a.created_at >= SYSDATE - (4/24)
+				AND a.created_at >= NOW() - INTERVAL 4 HOUR
 				""", ackCoreDetails, incidentsDetails);
 		return jdbcTemplate.query(sql, rs -> {
 			Map<Long, AcknowlegementCoreDetailsDto> ackMap = new HashMap<>();
@@ -182,8 +183,8 @@ public class AcknowlegementDetailsDaoImpl implements AcknowledgmentCoreDetailsDa
 	@Override
 	public void updateResponseFlagToPending(String acknowledgementNo, int bankCode, String accountNumber) {
 		String tableName = "ack_core_details_" + bankCode;
-		String sql = "UPDATE " + tableName + " SET response_flag = ? WHERE acknowledgement_no = ?";
-		jdbcTemplate.update(sql, ProcessStatus.PENDING.getCode(), acknowledgementNo);
+		String sql = "UPDATE " + tableName + " SET response_flag = ?, ACK_PROCESSED_TIME = ? WHERE acknowledgement_no = ?";
+		jdbcTemplate.update(sql, ProcessStatus.PENDING.getCode(), LocalDateTime.now() ,acknowledgementNo);
 
 		log.info("Updated Response flag to PENDING in {} Bank for accountNumber : {}",tableName,accountNumber);
 	}

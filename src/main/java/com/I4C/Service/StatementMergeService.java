@@ -3,17 +3,14 @@ package com.I4C.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.I4C.Dto.*;
 import org.springframework.stereotype.Service;
-
-import com.I4C.Dto.CbsStatementRowDto;
-import com.I4C.Dto.MergedStatement;
-import com.I4C.Dto.MergedTransaction;
-import com.I4C.Dto.TransactionDTO;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -93,9 +90,9 @@ public class StatementMergeService {
 
         // Debug — add temporarily to verify groups
         groupedByJrnl.forEach((jrnlNo, groupRows) -> {
-            log.info("JRNL_NO: {} → {} rows", jrnlNo, groupRows.size());
-            groupRows.forEach(r -> log.info("  tranType={}, narration={}",
-                    r.getTranType(), r.getNarration()));
+//            log.info("JRNL_NO: {} → {} rows", jrnlNo, groupRows.size());
+//            groupRows.forEach(r -> log.info("  tranType={}, narration={}",
+//                    r.getTranType(), r.getNarration()));
         });
 
         List<MergedTransaction> transactions = new ArrayList<>();
@@ -117,61 +114,61 @@ public class StatementMergeService {
                 .findFirst()
                 .orElse(null);
 
-        if (financialRow == null) {
-            log.debug("No TRAN_TYPE=1 row, skipping JRNL_NO: {}", group.get(0).getJrnlNo());
-            return null;
-        }
+        if (financialRow == null) return null;
 
-        String type = null;
-        String rrn = null;
+        ParsedNarration parsed = null;
 
-        // ── NEW: CHEQUE check — narration lives in TRAN_TYPE=1 itself ─────────
+        // CHQ check on TRAN_TYPE=1 narration (unchanged)
         String financialNarration = financialRow.getNarration();
         if (financialNarration != null &&
                 (financialNarration.toUpperCase().contains("CHEQUE")
                         || financialNarration.toUpperCase().contains("CHQ"))) {
-
-            type = "CHQ";
-            rrn = financialRow.getChqNo();   // CHQ_NO carried forward as "rrn"
-
-            log.debug("JRNL_NO {} → CHEQUE detected, CHQ_NO: {}",
-                    financialRow.getJrnlNo(), rrn);
-
+            parsed = ParsedNarration.builder()
+                    .type("CHQ")
+                    .rrn(financialRow.getChqNo())
+                    .build();
         } else {
-            // ── Existing logic: scan TRAN_TYPE=20 for UPI/IMPS/RTGS/NEFT/ATM ───
+            // Scan TRAN_TYPE=20 rows
             List<CbsStatementRowDto> narrationRows = group.stream()
                     .filter(r -> r.getTranType() == 20)
                     .collect(Collectors.toList());
 
             for (CbsStatementRowDto row : narrationRows) {
-                String[] parsed = parseNarration(row.getNarration());
-                if (parsed != null) {
-                    type = parsed[0];
-                    rrn = parsed[1];
+                ParsedNarration p = parseNarration(row.getNarration());
+                if (p != null) {
+                    parsed = p;
                     break;
                 }
             }
         }
 
-        if (type == null) {
-            log.debug("No recognized type for JRNL_NO: {}, skipping", financialRow.getJrnlNo());
-            return null;
-        }
+        if (parsed == null) return null;
 
         MergedTransaction txn = new MergedTransaction();
-        txn.setType(type);
-        txn.setRrn(rrn);
+        txn.setType(parsed.getType());
+        txn.setRrn(parsed.getRrn());
+
+        // ── NEW: set ATM and UPI extras ────────────────────────────────────
+        txn.setAtmTime(parsed.getAtmTime());
+        txn.setAtmTerminalNo(parsed.getAtmTerminalNo());
+        txn.setPayeeVpa(parsed.getPayeeVpa());
+
+//        if (financialRow.getPostDate() != null)
+//            txn.setPostDate(String.valueOf(financialRow.getPostDate()));
 
         if (financialRow.getPostDate() != null) {
-            txn.setPostDate(String.valueOf(financialRow.getPostDate()));
+            txn.setTransactionDate(financialRow.getPostDate());
+        } else if (financialRow.getTranDate() != null) {
+            txn.setTransactionDate(financialRow.getTranDate());
         }
+
         txn.setIfscCode(financialRow.getIfscCode());
 
         BigDecimal balance = financialRow.getBalance();
         txn.setBalance(balance != null ? balance.toPlainString() : "0");
 
-        BigDecimal amount = financialRow.getAmount();
-        String amountType = financialRow.getAmountType();
+        BigDecimal amount  = financialRow.getAmount();
+        String amountType  = financialRow.getAmountType();
 
         if ("DEBIT".equals(amountType)) {
             txn.setWithdrawal(amount != null ? amount.abs().toPlainString() : "0");
@@ -206,58 +203,120 @@ public class StatementMergeService {
     // "BY TRANSFER"                                        → null (skip)
     // "MOB Quick Intra Bill Payment"                       → null (no RRN)
 
-    private String[] parseNarration(String narration) {
+    private ParsedNarration parseNarration(String narration) {
         if (narration == null || narration.isBlank()) return null;
 
         String trimmed = narration.trim();
         String upper   = trimmed.toUpperCase();
 
-        // ── IMPS: "IMPS/610919024492/..." or "IMPS 610919024492 ..." ──────
-        if (upper.startsWith("IMPS")) {
-            // Try slash separator first: IMPS/RRN/...
-            Pattern slashPattern = Pattern.compile("IMPS[/ ]+([0-9]{9,12})");
-            Matcher m = slashPattern.matcher(upper);
-            if (m.find()) {
-                return new String[]{"IMPS", m.group(1)};
-            }
-        }
+        // ── ATM ────────────────────────────────────────────────────────────────
+        // "ATM BHILDI BAN 18:19 610818836666 MCRM87"
+        // Extract: RRN (numeric 9-12), time (HH:MM before RRN), terminal (after RRN)
+        if (upper.startsWith("ATM") || upper.contains("ATM")) {
 
-        // ── UPI: "UPI  588498209124 ..." ──────────────────────────────────
-        if (upper.startsWith("UPI")) {
             String rrn = extractNumericRrn(trimmed);
             if (rrn != null) {
-                return new String[]{"UPI", rrn};
+
+                // Time: HH:MM pattern anywhere before RRN
+                String atmTime = null;
+                Pattern timePattern = Pattern.compile("\\b(\\d{1,2}:\\d{2})\\b");
+                Matcher timeMatcher = timePattern.matcher(trimmed);
+                if (timeMatcher.find()) {
+                    atmTime = timeMatcher.group(1);   // "18:19"
+                }
+
+                // Terminal: first token AFTER the RRN
+                // Split on whitespace, find RRN position, take next token
+                String atmTerminal = null;
+                String[] tokens = trimmed.split("\\s+");
+                for (int i = 0; i < tokens.length - 1; i++) {
+                    if (tokens[i].equals(rrn)) {
+                        atmTerminal = tokens[i + 1];   // "MCRM87"
+                        break;
+                    }
+                }
+
+                log.debug("ATM parsed → rrn: {}, time: {}, terminal: {}",
+                        rrn, atmTime, atmTerminal);
+
+                return ParsedNarration.builder()
+                        .type("ATM")
+                        .rrn(rrn)
+                        .atmTime(atmTime)
+                        .atmTerminalNo(atmTerminal)
+                        .build();
             }
         }
 
-        // ── RTGS: "RTGS ishmart technogl GSCBH26109910049 ..." ────────────
-        // UTR pattern: 4 uppercase letters + 12+ alphanumeric = 16+ chars
+        // ── UPI ────────────────────────────────────────────────────────────────
+        // "UPI 209728103494 paytm.s25ipro@pty"
+        // Extract: RRN (12-digit numeric), payeeVpa (token after RRN — contains @)
+        if (upper.startsWith("UPI")) {
+
+            String rrn = extractNumericRrn(trimmed);
+            if (rrn != null) {
+
+                // PayeeVpa: first token after RRN that contains '@'
+                String payeeVpa = null;
+                String[] tokens = trimmed.split("\\s+");
+                boolean rrnFound = false;
+                for (String token : tokens) {
+                    if (rrnFound && token.contains("@")) {
+                        payeeVpa = token;    // "paytm.s25ipro@pty"
+                        break;
+                    }
+                    if (token.equals(rrn)) {
+                        rrnFound = true;
+                    }
+                }
+
+//                log.debug("UPI parsed → rrn: {}, payeeVpa: {}", rrn, payeeVpa);
+
+                return ParsedNarration.builder()
+                        .type("UPI")
+                        .rrn(rrn)
+                        .payeeVpa(payeeVpa)
+                        .build();
+            }
+        }
+
+        // ── IMPS ───────────────────────────────────────────────────────────────
+        // "IMPS/610919024492/GOOGLEINDIADIGI/XXXX4603/IMPS X"
+        if (upper.startsWith("IMPS")) {
+            Pattern p = Pattern.compile("IMPS[/ ]+(\\d{9,12})");
+            Matcher m = p.matcher(upper);
+            if (m.find()) {
+                return ParsedNarration.builder()
+                        .type("IMPS")
+                        .rrn(m.group(1))
+                        .build();
+            }
+        }
+
+        // ── RTGS ───────────────────────────────────────────────────────────────
         if (upper.startsWith("RTGS")) {
             String utr = extractAlphanumericUtr(trimmed);
             if (utr != null) {
-                return new String[]{"RTGS", utr};
+                return ParsedNarration.builder()
+                        .type("RTGS")
+                        .rrn(utr)
+                        .build();
             }
         }
 
-        // ── NEFT: similar UTR format ───────────────────────────────────────
+        // ── NEFT ───────────────────────────────────────────────────────────────
         if (upper.startsWith("NEFT")) {
             String utr = extractAlphanumericUtr(trimmed);
-            if (utr == null) utr = extractNumericRrn(trimmed); // fallback
+            if (utr == null) utr = extractNumericRrn(trimmed);
             if (utr != null) {
-                return new String[]{"NEFT", utr};
+                return ParsedNarration.builder()
+                        .type("NEFT")
+                        .rrn(utr)
+                        .build();
             }
         }
 
-        // ── ATM: contains ATM keyword + numeric RRN ───────────────────────
-        if (upper.contains("ATM")) {
-            String rrn = extractNumericRrn(trimmed);
-            if (rrn != null) {
-                return new String[]{"ATM", rrn};
-            }
-        }
-
-        // No recognized type → skip this narration row
-        return null;
+        return null;  // unrecognized narration
     }
 
     // 9 to 12 digit numeric RRN
@@ -265,7 +324,9 @@ public class StatementMergeService {
     private String extractNumericRrn(String narration) {
         Pattern p = Pattern.compile("\\b(\\d{9,12})\\b");
         Matcher m = p.matcher(narration);
-        if (m.find()) return m.group(1);
+        if (m.find()){
+//            log.info("UPI trace RRN found in statement " + m);
+            return m.group(1);}
         return null;
     }
 
@@ -281,22 +342,29 @@ public class StatementMergeService {
 
     // ── convertToTransactionDTOs: MergedTransaction → TransactionDTO ──────
     // Called by DisputeProcessor after merging
-    public List<TransactionDTO> convertToTransactionDTOs(
-            List<MergedTransaction> mergedTransactions) {
+    public List<TransactionDTO> convertToTransactionDTOs(List<MergedTransaction> mergedTransactions) {
 
         List<TransactionDTO> dtos = new ArrayList<>();
 
         for (MergedTransaction mt : mergedTransactions) {
             TransactionDTO dto = new TransactionDTO();
-
             dto.setRrn(mt.getRrn());
             dto.setTransactionType(mt.getType());
-            dto.setIsDebit(mt.getIsDebit());
+            dto.setIsDebit(Boolean.TRUE.equals(mt.getIsDebit()));
 
-            // Amount: debit uses withdrawal, credit uses deposit
-            String amountStr = mt.getIsDebit()
-                    ? mt.getWithdrawal()
-                    : mt.getDeposit();
+            if (mt.getTransactionDate() != null) {
+                dto.setTransactionDate(mt.getTransactionDate().atStartOfDay());
+            } else {
+                log.warn("Transaction date is null for RRN: {}", mt.getRrn());
+            }
+
+            // ── NEW: carry ATM + UPI extras forward ──────────────────────────
+            dto.setAtmTime(mt.getAtmTime());
+            dto.setAtmTerminalNo(mt.getAtmTerminalNo());
+            dto.setPayeeVpa(mt.getPayeeVpa());
+
+            String amountStr = Boolean.TRUE.equals(mt.getIsDebit())
+                    ? mt.getWithdrawal() : mt.getDeposit();
             try {
                 dto.setAmount(Double.parseDouble(
                         amountStr != null ? amountStr.trim() : "0"));
@@ -304,23 +372,20 @@ public class StatementMergeService {
                 dto.setAmount(0.0);
             }
 
-            // PostDate: now comes as LocalDate from CBS DB
             Object postDate = mt.getPostDate();
             if (postDate instanceof LocalDateTime) {
                 dto.setTransactionDate((LocalDateTime) postDate);
             } else if (postDate instanceof LocalDate) {
-                // ← handles new CBS DB path
                 dto.setTransactionDate(((LocalDate) postDate).atStartOfDay());
             } else if (postDate instanceof java.sql.Timestamp) {
                 dto.setTransactionDate(
                         ((java.sql.Timestamp) postDate).toLocalDateTime());
             } else if (postDate instanceof String) {
                 try {
-                    LocalDate d = LocalDate.parse((String) postDate);
+                    LocalDate d = LocalDate.parse((String) postDate,
+                            DateTimeFormatter.ofPattern("dd/MM/yy"));
                     dto.setTransactionDate(d.atStartOfDay());
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+                } catch (Exception ignored) {}
             }
 
             dtos.add(dto);

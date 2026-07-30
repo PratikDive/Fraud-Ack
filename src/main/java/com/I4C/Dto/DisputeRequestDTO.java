@@ -25,6 +25,7 @@ public class DisputeRequestDTO {
     private LocalDateTime transactionDateTime;
     private double amount;
     private String checkBalance;
+    private Double drBalance;
 
 }
     

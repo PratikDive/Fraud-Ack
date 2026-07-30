@@ -2,8 +2,11 @@ package com.I4C.Service.transaction;
 
 import java.util.List;
 
+import com.I4C.Configuration.TokenContext;
 import com.I4C.Dao.AcknowledgmentCoreDetailsDao1;
 import com.I4C.Dto.*;
+import com.I4C.Service.BankConfigService;
+import com.I4C.Service.TokenService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +39,10 @@ public class AccountValidationApiService {
 	String url;
 	@Value("${sponsor.bank.accountValidation}")
 	String bankName;
+	private final TokenService tokenService;
+
+	private final BankConfigService configService;
+	private final BankCode bankCode;
 
 	public AccountValidationApiResponse<?> validateAccountNumber(AcknowlegementCoreDetailsDto PendingRequest,
 			BankDetailsDto bankDetailsDto) {
@@ -77,7 +84,7 @@ public class AccountValidationApiService {
 
 				return null;
 			} catch (ServerDownException ex) {
-				log.info("-------Server Down Exception occurred for Acc no:-{}",PendingRequest.getPayerAccountNumber(), ex);
+				log.error("-------Server Down Exception occurred for Acc no:-{}",PendingRequest.getPayerAccountNumber(), ex);
 
 				List<BankTransaction> ExceptionRecords = i4cErroRequestMapping.mapToDtoForInvalidAccountNo(ex,
 						PendingRequest);
@@ -85,7 +92,7 @@ public class AccountValidationApiService {
 
 				return null;
 			} catch (Exception ex) {
-				log.info("------- Exception occurred for Acc no:-{}",PendingRequest.getPayerAccountNumber(), ex);
+				log.error("------- Exception occurred for Acc no:-{}",PendingRequest.getPayerAccountNumber(), ex);
 				List<BankTransaction> ExceptionRecords = i4cErroRequestMapping.mapToDtoForInvalidAccountNo(ex,
 						PendingRequest);
 				bankTransactionDao.insertExceptionTransaction(ExceptionRecords, PendingRequest.getPayerBankCode());
@@ -154,16 +161,17 @@ public class AccountValidationApiService {
 			AccountValidationReqDto accountValidationReqDto, AcknowlegementCoreDetailsDto PendingRequest) {
 		ResponseEntity<AccountValidationApiResponse<JsonNode>> responseEntity = null;
 
-		log.info("Request for account validation dto: {}",accountValidationReqDto.toString());
+		fullUrl =configService.getByBankCode(bankCode.getCode()).getAccountValidationUrl();
 
+
+		String token = TokenContext.getToken();
 
 		try {
-			responseEntity = webClient.post().uri(fullUrl).header("Authorization", "Bearer " + TokenApiService.token)
+			responseEntity = webClient.post().uri(fullUrl).header("Authorization", "Bearer " + token)
 					.bodyValue(accountValidationReqDto).retrieve()
 					.toEntity(new ParameterizedTypeReference<AccountValidationApiResponse<JsonNode>>() {
 					}).block();
 
-			log.info("Account Validation Response : {}", responseEntity);
 
 
 		} catch (ServerDownException ex) {

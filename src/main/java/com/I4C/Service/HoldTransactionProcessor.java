@@ -15,6 +15,7 @@ import com.I4C.Dto.SetHoldResponse;
 import com.I4C.Dto.TransactionDTO;
 
 import lombok.RequiredArgsConstructor;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -37,31 +38,29 @@ public class HoldTransactionProcessor implements HoldProcessor<HoldTransactionDT
 //            if (token1 == null) {
 //                log.warn("-------token is null---------");
 //            }
-            holdResponse = setHoldService.getHold(tokenService.getToken(request), request);
-
+//            holdResponse = setHoldService.getHold(tokenService.getToken(request), request);
+            holdResponse = null;
             log.info("Hold response : {}", holdResponse);
 
         } catch (Unauthorized ex) {
             // Token expired → refresh and retry
-            tokenService.invalidateToken();
-            holdResponse = setHoldService.getHold(tokenService.getToken(request), request);
+//            tokenService.invalidateToken();
+//            holdResponse = setHoldService.getHold(tokenService.getToken(request), request);
         }
-        
-        
-        
+
+
         HoldTransactionDTO holdTxn = new HoldTransactionDTO();
         holdTxn.setRootAccountNumber(request.getAccountNumber());
         holdTxn.setRootRrnTransactionId(request.getRrnTransactionId());
-        holdTxn.setRootBankId(36);
+        holdTxn.setRootBankId(request.getBankCode());
         holdTxn.setIfscCode(request.getIfscCode());
         holdTxn.setAmount(request.getDisputeAmount());
         holdTxn.setDisputedAmount(request.getDisputeAmount());
         holdTxn.setTransactionDatetime(request.getTransactionDateTime());
         holdTxn.setRemarks("I4C " + request.getAcknowledgementNo() + " " + request.getRrnTransactionId());
-        if(request.getCheckBalance().contains("DR")){
+        if (request.getCheckBalance().contains("DR")) {
             holdTxn.setRootEffectiveBalance(0);
-        }
-        else {
+        } else {
             holdTxn.setRootEffectiveBalance(request.getBalance());
         }
         holdTxn.setRootIfscCode(request.getIfscCode());
@@ -69,13 +68,8 @@ public class HoldTransactionProcessor implements HoldProcessor<HoldTransactionDT
         holdTxn.setEmail("NA");
         holdTxn.setPanNumber(request.getPanNumber());
         holdTxn.setType(txnObj.getTransactionType());
-        if(holdResponse.getResponse().getCustNum().isEmpty()){
-            holdTxn.setCbsCustNum("8288418411");
-        }
-        else {
-            holdTxn.setCbsCustNum(holdResponse.getResponse().getCustNum());
-        }
-
+//        holdTxn.setCbsCustNum(holdResponse.getResponse().getCustNum() != null ? holdResponse.getResponse().getCustNum() : null);
+        holdTxn.setCbsCustNum("0000"); //HardCode
         return holdTxn;
     }
 }

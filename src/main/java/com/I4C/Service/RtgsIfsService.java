@@ -1,9 +1,11 @@
 package com.I4C.Service;
 
+import com.I4C.Dto.BankCode;
 import com.I4C.Dto.RtgsIfscRequestDto;
 import com.I4C.Dto.RtgsIfscResponseDto;
 import com.I4C.exception.ServerDownException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -16,8 +18,11 @@ public class RtgsIfsService {
 
     private final WebClient webClient;
 
-    @Value("${api.RtgsIfsc.url}")
-    private String rtgsIfscUrl;
+    @Autowired
+    private BankConfigService bankConfigService;
+
+    @Autowired
+    private BankCode bankContext;
 
     public RtgsIfsService(WebClient.Builder builder) {
         this.webClient = builder.build();
@@ -28,27 +33,31 @@ public class RtgsIfsService {
         RtgsIfscRequestDto requestDto = new RtgsIfscRequestDto();
         requestDto.setIfscCode(ifscCode);
 
+        String rtgsIfscUrl = bankConfigService.getByBankCode(bankContext.getCode()).getRtgsIfscUrl();
+
+            log.info("RTGS IFSC URL " + rtgsIfscUrl);
+
         RtgsIfscResponseDto response = webClient.post()
                 .uri(rtgsIfscUrl)
-                .header(HttpHeaders.AUTHORIZATION,"Bearer " + token)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(requestDto)
                 .retrieve()
                 .bodyToMono(RtgsIfscResponseDto.class)
                 .block();
 
-//        response = null;
+        log.info("RTGS IFSC response : {}", response);
 
-//        if (response == null) {
-//            log.error("RTGS Bank Code response returned null for IFSC: {}", ifscCode);
-//            throw new ServerDownException("60004", "RTGS Bank Code response returned null for IFSC: " + ifscCode);
-//        }
+        if (response == null) {
+            log.error("RTGS Bank Code response returned null for IFSC: {}", ifscCode);
+            throw new ServerDownException("60004", "RTGS Bank Code response returned null for IFSC: " + ifscCode);
+        }
 
-//        if(!"SUCCESS".equals(response.getStatus()) || response.getStatus() == null){
-//            log.error("RTGS Bank Code Api failed for IFSC : {}. Status: {}. Message: {}", ifscCode
-//                    , response.getStatus(),response.getMessage());
-//            throw new ServerDownException("60004", "RTGS Bank Code API failed: " + response.getMessage());
-//        }
+        if (!"SUCCESS".equals(response.getStatus()) || response.getStatus() == null) {
+            log.error("RTGS Bank Code Api failed for IFSC : {}. Status: {}. Message: {}", ifscCode
+                    , response.getStatus(), response.getMessage());
+            throw new ServerDownException("60004", "RTGS Bank Code API failed: " + response.getMessage());
+        }
 
         return response;
     }

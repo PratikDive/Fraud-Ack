@@ -2,6 +2,7 @@ package com.I4C.Service;
 
 import java.util.List;
 
+import com.I4C.Dto.*;
 import com.I4C.Service.transaction.TokenApiService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,11 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.I4C.Dao.BankTransactionDao;
-import com.I4C.Dto.AccountDetailsDto;
-import com.I4C.Dto.BankTransaction;
-import com.I4C.Dto.DisputeRequestDTO;
-import com.I4C.Dto.SetHoldRequest;
-import com.I4C.Dto.SetHoldResponse;
 import com.I4C.exception.ServerDownException;
 import com.I4C.utils.I4CErroRequestMapping;
 
@@ -27,20 +23,14 @@ import lombok.RequiredArgsConstructor;
 public class HoldService {
 
     private final WebClient webClient;
-	private final I4CErroRequestMapping i4cErroRequestMapping;
-	private final BankTransactionDao bankTransactionDao;
+    private final I4CErroRequestMapping i4cErroRequestMapping;
+    private final BankTransactionDao bankTransactionDao;
     private final TokenApiService tokenApiService;
+    private final BankConfigService bankConfigService;
+    private final BankCode bankCode;
 
     @Value("${sponsor.bank.accountValidation}")
     private String bankName;
-
-    @Value("${api.Hold.url}")
-    private String holdUrl;
-
-//    public HoldService(WebClient.Builder builder) {
-//        this.webClient = builder.build();
-//        
-//    }
 
     public SetHoldResponse getHold(String token, DisputeRequestDTO dispRequest) {
         // Fetch values from DB
@@ -58,8 +48,11 @@ public class HoldService {
         request.setDfltStr4("N");
         request.setRsn("I4C " + dispRequest.getAcknowledgementNo() + " " + dispRequest.getRrnTransactionId());
 
-        log.info("Request for HOLD API: {}", request);;
-        
+        log.info("Request for HOLD API: {}", request);
+        ;
+
+        String holdUrl = bankConfigService.getByBankCode(bankCode.getCode()).getHoldUrl();
+
         return webClient.post()
                 .uri(holdUrl)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -68,8 +61,8 @@ public class HoldService {
                 .retrieve()
                 .bodyToMono(SetHoldResponse.class)
                 .block(); // blocking call, similar to RestTemplate
-        }
-        	
-        
     }
+
+
+}
 

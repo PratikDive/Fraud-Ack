@@ -22,21 +22,20 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class RrnValidationService {
-	private final TokenApiService tokenApiService;
-	private final RrnValidationApiService rrnValidationApiService;
+    private final TokenApiService tokenApiService;
+    private final RrnValidationApiService rrnValidationApiService;
 
-	@Value("${api.rrn.validation.url}")
-	String RrrnValidationUrl;
-	@Value("${sponsor.bank.rrnValidation}")
-	String bankName;
-	
+    @Value("${api.rrn.validation.url}")
+    String RrrnValidationUrl;
+    @Value("${sponsor.bank.rrnValidation}")
+    String bankName;
 
-	public 	List<IncidentDetailsDto> RrnValidationApi(AcknowlegementCoreDetailsDto PendingRequest,int bankcode ) {
-		List<IncidentDetailsDto> validateRrn = rrnValidationApiService.validateRrn(PendingRequest,bankcode);
 
-		return validateRrn;
-	}
+    public List<IncidentDetailsDto> RrnValidationApi(AcknowlegementCoreDetailsDto PendingRequest, int bankcode) {
+        List<IncidentDetailsDto> validateRrn = rrnValidationApiService.validateRrn(PendingRequest, bankcode);
 
+        return validateRrn;
+    }
 
 
 }

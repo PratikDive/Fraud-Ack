@@ -24,10 +24,7 @@ public class Layer0DisputeProcessor {
 
     private final PaymentServiceFactory paymentServiceFactory;
     private final TransactionProcessorFactory transactionProcessorFactory;
-    
 
-        
-    
 
     public ResponseEntity<?> layer0ProcessDispute(String token, DisputeRequestDTO request, List<TransactionDTO> transactions) {
         DisputeResponseDTO response = new DisputeResponseDTO();
@@ -36,30 +33,30 @@ public class Layer0DisputeProcessor {
 
         List<Object> txnList = new ArrayList<>();
 
-            boolean startCollecting = false;
+        boolean startCollecting = false;
 
 //            TransactionProcessorFactory processorFactory = new TransactionProcessorFactory(paymentServiceFactory);
 
-            for (TransactionDTO txnObj : transactions) {
-                if (txnObj.getRrn() != null && txnObj.getRrn().equals(request.getRrnTransactionId())) {
-                    startCollecting = true;
-                }
-
-                if (startCollecting && txnObj.getIsDebit()) {
-                    
-                    TransactionProcessor<? extends BaseTransactionDTO> processor = transactionProcessorFactory.getProcessor(txnObj.getTransactionType());
-                    BaseTransactionDTO transferTxn = processor.process(token, request, txnObj);
-                    txnList.add(transferTxn);
-
-                    
-                }
+        for (TransactionDTO txnObj : transactions) {
+            if (txnObj.getRrn() != null && txnObj.getRrn().equals(request.getRrnTransactionId())) {
+                startCollecting = true;
             }
-            response.setTransactions(txnList);
-            return ResponseEntity.ok(response);
+
+            if (startCollecting && txnObj.getIsDebit()) {
+
+                TransactionProcessor<? extends BaseTransactionDTO> processor = transactionProcessorFactory.getProcessor(txnObj.getTransactionType());
+                BaseTransactionDTO transferTxn = processor.process(token, request, txnObj);
+                txnList.add(transferTxn);
+
+
+            }
         }
-
-
+        response.setTransactions(txnList);
+        return ResponseEntity.ok(response);
     }
+
+
+}
 
 
 

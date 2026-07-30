@@ -15,17 +15,17 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ScheduleConfig implements SchedulingConfigurer {
 
-	private final GlobalSchedulerExceptionHandler errorHandler;
-	
-	@Override
-	public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
-		ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-		scheduler.setPoolSize(1);
-		scheduler.setThreadNamePrefix("task-schedular-");
-		//scheduler.setErrorHandler(errorHandler);
-		scheduler.initialize();
-		taskRegistrar.setTaskScheduler(scheduler);
+    private final GlobalSchedulerExceptionHandler errorHandler;
 
-	}
+    @Override
+    public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("task-schedular-");
+        //scheduler.setErrorHandler(errorHandler);
+        scheduler.initialize();
+        taskRegistrar.setTaskScheduler(scheduler);
+
+    }
 
 }

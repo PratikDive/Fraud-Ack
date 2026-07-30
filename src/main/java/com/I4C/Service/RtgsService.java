@@ -5,6 +5,7 @@ import com.I4C.exception.ServerDownException;
 import lombok.extern.slf4j.Slf4j;
 import lombok.extern.slf4j.XSlf4j;
 import org.apache.commons.lang3.tuple.Pair;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -19,15 +20,19 @@ public class RtgsService implements PaymentService {
 
     private final WebClient webClient;
 
-    @Value("${api.Rtgs.url}")
-    private String rtgsUrl;
+    @Autowired
+    private BankConfigService bankConfigService;
+
+    @Autowired
+    private BankCode bankContext;
+
 
     public RtgsService(WebClient.Builder builder) {
         this.webClient = builder.build();
     }
 
     @Override
-    public TransactionResponseDTO fetchAccountAndIfsc(String token, TransactionDTO transactionDTO, DisputeRequestDTO requestDTO ) {
+    public TransactionResponseDTO fetchAccountAndIfsc(String token, TransactionDTO transactionDTO, DisputeRequestDTO requestDTO) {
         // Build RTGS request DTO here
         RtgsApiRequest request = new RtgsApiRequest();
         request.setDfltStr1(transactionDTO.getRrn()); // UTR
@@ -39,6 +44,9 @@ public class RtgsService implements PaymentService {
         request.setSndIfsc("");
 
         log.info("RTGS Token " + token);
+        String rtgsUrl = bankConfigService.getByBankCode(bankContext.getCode()).getRtgsUrl();
+
+        log.info("RTGS URL "+ rtgsUrl);
 
         RtgsApiResponse response = webClient.post()
                 .uri(rtgsUrl)
@@ -49,37 +57,23 @@ public class RtgsService implements PaymentService {
                 .bodyToMono(RtgsApiResponse.class)
                 .block();
 
-        if(response == null){
+        log.info("RTGS Response: {}", response);
+
+        if (response == null) {
             log.error("RTGS response returned null for RRN: {}", transactionDTO.getRrn());
-            throw new ServerDownException("60004", "RTGS response returned null for RRN: " +transactionDTO.getRrn());
+            throw new ServerDownException("60004", "RTGS response returned null for RRN: " + transactionDTO.getRrn());
         }
 
-        if(!"SUCCESS".equals(response.getStatus()) || response.getResponse() == null){
+        if (!"SUCCESS".equals(response.getStatus()) || response.getResponse() == null) {
             log.error("RTGS Api failed for RRN: {}. Status: {}. Message: {}", transactionDTO.getRrn()
-                    , response.getStatus(),response.getMessage());
+                    , response.getStatus(), response.getMessage());
             throw new ServerDownException("60004", "RTGS API failed: " + response.getMessage());
         }
 
 
-
         TransactionResponseDTO responseDTO = new TransactionResponseDTO();
-//        responseDTO.setAccountNumber(response.getResponse().getDfltStr3());
-//        responseDTO.setIfsc(response.getResponse().getDfltStr13());
-
-        if (response.getResponse().getDfltStr3() == null || response.getResponse().getDfltStr3().isEmpty()){
-            responseDTO.setAccountNumber("584154484");
-        }
-        else {
-            responseDTO.setAccountNumber(response.getResponse().getDfltStr3());
-        }
-
-        if (response.getResponse().getDfltStr13() == null || response.getResponse().getDfltStr13().isEmpty()) {
-            responseDTO.setIfsc("IFSC5451");
-        }
-        else {
-            responseDTO.setIfsc(response.getResponse().getDfltStr13());
-        }
-
+        responseDTO.setAccountNumber(response.getResponse().getDfltStr3() != null ? response.getResponse().getDfltStr3() : null);
+        responseDTO.setIfsc(response.getResponse().getDfltStr13() != null ? response.getResponse().getDfltStr13() : null);
         return responseDTO;
     }
 }

@@ -9,11 +9,12 @@ import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public class BankDetailService {
-private BankDetailDao bankDetailDao;
-	public List<BankDetailsDto> fetchActiveBankDetails() {
-		List<BankDetailsDto> bankDetails = bankDetailDao.getBankDetails();
-		return bankDetails;
+    private BankDetailDao bankDetailDao;
 
-	}
+    public List<BankDetailsDto> fetchActiveBankDetails() {
+        List<BankDetailsDto> bankDetails = bankDetailDao.getBankDetails();
+        return bankDetails;
+
+    }
 
 }

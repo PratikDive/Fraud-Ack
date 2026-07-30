@@ -31,11 +31,16 @@ public class ChequeProcessor implements TransactionProcessor<CHQTransactionDTO> 
 
         String chqNo = txnObj.getRrn();   // CHQ_NO was stored here during merge
 
+        log.info("In CHQ processor before query for chqNo: " + chqNo );
+
+
         Optional<CbsChequeBeneficiaryDto> beneficiaryOpt =
                 cbsRepository.getChequeBeneficiaryDetails(chqNo);
 
         if (beneficiaryOpt.isPresent()) {
             CbsChequeBeneficiaryDto beneficiary = beneficiaryOpt.get();
+
+            log.info("In CHQ processor after query" + beneficiaryOpt.get());
 
             chqTxn.setChequeNo(beneficiary.getChqNo());
             chqTxn.setIfscCode(beneficiary.getIfscCode());
@@ -45,25 +50,25 @@ public class ChequeProcessor implements TransactionProcessor<CHQTransactionDTO> 
                     beneficiary.getTellerName() != null ? beneficiary.getTellerName() : "NA");
 
             // No mobile number column available for teller — hardcoded
-            chqTxn.setManagerNumber("9999999999");
+            chqTxn.setManagerNumber("0000000000");
 
             // Branch name used as withdrawal location
             chqTxn.setWithdrawalLocation(
-                    beneficiary.getBrName() != null ? beneficiary.getBrName() : "NA");
+                    beneficiary.getBrName() != null ? beneficiary.getBrName().strip() : "NA");
 
             // No payee account number column in this query — hardcoded
-            chqTxn.setPayeeAccountNumber("NA");
+            chqTxn.setPayeeAccountNumber(beneficiary.getAcctNo());
 
             if (beneficiary.getJournalDate() != null) {
                 chqTxn.setWithdrawalDate(
-                        LocalDateTime.parse(beneficiary.getJournalDate().atStartOfDay()
-                                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))));
+                        beneficiary.getJournalDate().atStartOfDay()
+                );
             }
-
             log.info("Cheque beneficiary found CHQ_NO:{} payeeName:{} branch:{}",
                     chqNo, beneficiary.getPayeeName(), beneficiary.getBrName());
 
-        } else {
+        }
+        else {
             log.warn("No beneficiary details found for CHQ_NO: {} — using fallback values", chqNo);
 
             chqTxn.setChequeNo(chqNo);
@@ -84,14 +89,15 @@ public class ChequeProcessor implements TransactionProcessor<CHQTransactionDTO> 
         chqTxn.setDisputedAmount(request.getDisputeAmount());
         chqTxn.setRootAccountNumber(request.getAccountNumber());
         chqTxn.setRootRrnTransactionId(request.getRrnTransactionId());
-        chqTxn.setRootBankId(36);
-        chqTxn.setRemarks("xyz");
-        chqTxn.setRootEffectiveBalance(request.getBalance());
+        chqTxn.setRootBankId(request.getBankCode());
+        chqTxn.setRemarks("Cheque transaction");
+        chqTxn.setRootEffectiveBalance(request.getBalance());  //we have to check this
         chqTxn.setRootIfscCode(request.getIfscCode());
-        chqTxn.setPhoneNumber("7973748131");
+        chqTxn.setPhoneNumber(request.getMobileNumber());
         chqTxn.setEmail("NA");
-        chqTxn.setPanNumber("ADDPE4220C");
-        chqTxn.setTxnType("CHQ");
+        chqTxn.setPanNumber(request.getPanNumber());
+        chqTxn.setTxnTypeId(14);
+        chqTxn.setTxnType("Withdrawal through Cheque");
 
         return chqTxn;
     }

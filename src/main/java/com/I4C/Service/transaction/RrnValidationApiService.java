@@ -5,7 +5,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.I4C.Dao.AcknowledgmentCoreDetailsDao1;
 import com.I4C.Dao.IncidentDetailsDao;
+import com.I4C.Dto.*;
 import com.I4C.Repository.CbsRepository;
 import com.I4C.Service.OrchestrationService;
 import com.I4C.utils.RrnStatus;
@@ -16,16 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.I4C.Dao.BankTransactionDao;
-import com.I4C.Dto.AccountValidationApiResponse;
-import com.I4C.Dto.AccountValidationResDto;
-import com.I4C.Dto.AcknowlegementCoreDetailsDto;
-import com.I4C.Dto.ApiValidationErrorResDto;
-import com.I4C.Dto.BankTransaction;
-import com.I4C.Dto.I4CErrorRequest;
-import com.I4C.Dto.IncidentDetailsDto;
-import com.I4C.Dto.RrnSuccessResponseTransactionDto;
-import com.I4C.Dto.RrnValidationRequestDto;
-import com.I4C.Dto.RrnValidationResponseDto;
 import com.I4C.Service.I4CErrorRequestProcessor;
 import com.I4C.exception.InvalidRrnException;
 import com.I4C.utils.I4CErroRequestMapping;
@@ -47,6 +39,7 @@ public class RrnValidationApiService {
 	private final BankTransactionDao bankTransactionDao;
 	private final IncidentDetailsDao incidentDetailsDao;
 	private final CbsRepository cbsRepository;
+	private final BankCode bankCode;
 
 	@Value("${api.rrn.validation.url}")
 	String url;
@@ -177,8 +170,9 @@ public List<IncidentDetailsDto> validateRrn(AcknowlegementCoreDetailsDto Pending
 	for (IncidentDetailsDto rrn : listOfIncidentDetails) {
 
 		try {
+			log.info("RRN validating before query " + rrn.getRrn());
 			boolean isValid = cbsRepository.validateRrn(rrn.getRrn());
-
+			log.info("RRN validating " + rrn.getRrn());
 			if (isValid) {
 				validRrNumber.add(rrn);
 				log.info("Valid RRN: {}", rrn.getRrn());
@@ -204,10 +198,13 @@ public List<IncidentDetailsDto> validateRrn(AcknowlegementCoreDetailsDto Pending
 					invalidRrNumber, PendingRequest);
 		}
 	} catch (InvalidRrnException ex) {
+
+		log.error("The Number of Invalid RRN are : {}", invalidRrNumber);
 		List<BankTransaction> mapToDtoForRrnValidation =
 				i4cErroRequestMapping.mapToDtoForRrnValidation(ex, invalidRrNumber, PendingRequest);
 		bankTransactionDao.insertExceptionTransaction(
 				mapToDtoForRrnValidation, PendingRequest.getPayerBankCode());
+		incidentDetailsDao.updateRRNValidityStatus(invalidRrNumber, bankCode.getCode(), RrnStatus.INVALID.getCode());
 
 	}
 

@@ -1,5 +1,6 @@
 package com.I4C.Service;
 
+import com.I4C.Configuration.CbsTokenManager;
 import com.I4C.Dto.*;
 import com.I4C.Service.transaction.TokenApiService;
 import com.I4C.exception.ServerDownException;
@@ -20,14 +21,20 @@ public class NeftService implements PaymentService {
 
     private final WebClient webClient;
 
-    @Value("${api.Neft.url}")
-    private String neftUrl;
-
     @Autowired
     private TokenApiService tokenApiService;
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private BankConfigService bankConfigService;
+
+    @Autowired
+    private BankCode bankContext;
+
+    @Autowired
+    private CbsTokenManager cbsTokenManager;
 
 
     public NeftService(WebClient.Builder builder) {
@@ -39,19 +46,16 @@ public class NeftService implements PaymentService {
         // Build NEFT request DTO here
         NeftApiRequest request = new NeftApiRequest();
         request.setDfltStr1(transactionDTO.getRrn()); // UTR
-        request.setDt1("12022026"); // example date, replace with formatted txnObj.getTransactionDate()
-        request.setAmt1("10");      // example amount, replace with txnObj.getAmount()
-        request.setDfltStr3("123456789"); // example account number
-        request.setDfltStr13("ICIC0002805"); // example IFSC
+        request.setDt1(transactionDTO.getTransactionTime()); // example date, replace with formatted txnObj.getTransactionDate()
+        request.setAmt1(String.valueOf(transactionDTO.getAmount()));      // example amount, replace with txnObj.getAmount()
+        request.setDfltStr3(requestDTO.getAccountNumber()); // example account number
+        request.setDfltStr13(requestDTO.getIfscCode()); // example IFSC
         request.setAmt2("0.000");
         request.setErrCode1("");
         request.setSndIfsc("");
 
-//        String token = tokenApiService.generateToken(bankName, request);
-
-//        DisputeRequestDTO requestDTO = new DisputeRequestDTO();
-
-//         token = to/kenService.getToken(requestDTO);
+        String neftUrl = bankConfigService.getByBankCode(bankContext.getCode()).getNeftUrl();
+//        log.info("NEFT URL " + neftUrl);
 
         NeftApiResponse response = webClient.post()
                 .uri(neftUrl)
@@ -62,32 +66,22 @@ public class NeftService implements PaymentService {
                 .bodyToMono(NeftApiResponse.class)
                 .block();
 
-        if(response == null){
+//        log.info("NEFT Response: {}", response);
+
+        if (response == null) {
             log.error("NEFT response returned null for RRN: {}", transactionDTO.getRrn());
-            throw new ServerDownException("60004", "NEFT response returned null for RRN: " +transactionDTO.getRrn());
+            throw new ServerDownException("60004", "NEFT response returned null for RRN: " + transactionDTO.getRrn());
         }
 
-        if(!"SUCCESS".equals(response.getStatus())){
+        if (!"SUCCESS".equals(response.getStatus())) {
             log.error("NEFT Api failed for RRN: {}. Status: {}. Message: {}", transactionDTO.getRrn()
-                    , response.getStatus(),response.getMessage());
+                    , response.getStatus(), response.getMessage());
             throw new ServerDownException("60004", "NEFT API failed: " + response.getMessage());
         }
 
         TransactionResponseDTO responseDTO = new TransactionResponseDTO();
-
-        if (response.getResponse().getDfltStr3() == null || response.getResponse().getDfltStr3().isEmpty()){
-            responseDTO.setAccountNumber("584154484");
-        }
-        else {
-            responseDTO.setAccountNumber(response.getResponse().getDfltStr3());
-        }
-
-        if (response.getResponse().getDfltStr13() == null || response.getResponse().getDfltStr13().isEmpty()) {
-            responseDTO.setIfsc("IFSC5451");
-        }
-        else {
-            responseDTO.setIfsc(response.getResponse().getDfltStr13());
-        }
+        responseDTO.setAccountNumber(response.getResponse().getDfltStr3() != null ? response.getResponse().getDfltStr3() : null);
+        responseDTO.setIfsc(response.getResponse().getDfltStr13() != null ? response.getResponse().getDfltStr13() : null);
 
         return responseDTO;
     }

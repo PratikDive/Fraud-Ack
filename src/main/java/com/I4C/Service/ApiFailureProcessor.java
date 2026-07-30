@@ -3,6 +3,8 @@ package com.I4C.Service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.I4C.Dao.IncidentDetailsDao;
+import com.I4C.Dto.BankCode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -17,10 +19,16 @@ public class ApiFailureProcessor implements ErrorProcessor<ErrorTransactionDTO> 
     @Autowired
     private BankTransactionService bankTransactionService;
 
+    @Autowired
+    private IncidentDetailsDao incidentDetailsDao;
+
+    @Autowired
+    private BankCode bankCode;
+
     public DisputeErrorResponseDTO processFailure(DisputeRequestDTO request, String remarks, String statusCode) {
         ErrorTransactionDTO txn = new ErrorTransactionDTO();
         txn.setRootRrnTransactionId(request.getRrnTransactionId());
-        txn.setRootBankid(request.getBankCode());
+        txn.setRootBankid(bankCode.getCode());
         txn.setRootAccountNumber(request.getAccountNumber());
         txn.setAmount(BigDecimal.valueOf(request.getBalance()));
         txn.setDisputedAmount(BigDecimal.valueOf(request.getDisputeAmount()));
@@ -35,14 +43,14 @@ public class ApiFailureProcessor implements ErrorProcessor<ErrorTransactionDTO> 
         errorResponse.setTransactions(java.util.Collections.singletonList(txn));
 
         // Persist
-        bankTransactionService.saveErrorResponse(errorResponse, request.getBankCode());
-
+        bankTransactionService.saveErrorResponse(errorResponse, bankCode.getCode());
+        incidentDetailsDao.updateFlagToProcessed(request.getRrnTransactionId(),bankCode.getCode());
         return errorResponse;
     }
-    
 
-	public void processFailure(DisputeRequestDTO request, String message, int i) {
-		// TODO Auto-generated method stub
-		
-	}
+
+    public void processFailure(DisputeRequestDTO request, String message, int i) {
+        // TODO Auto-generated method stub
+
+    }
 }

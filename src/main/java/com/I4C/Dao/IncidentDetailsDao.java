@@ -6,8 +6,9 @@ import java.util.List;
 
 public interface IncidentDetailsDao {
 	
-	void updateHoldFlagToProcessed(String string, int bankCode);
-    void updateStatementFlagToProcessed(String string, int bankCode);
+	void updateHoldFlagToProcessed(String rrn, int bankCode);
+    void updateStatementFlagToProcessed(String rrn, int bankCode);
 	//void updateValidRRN(List<IncidentDetailsDto> invalidRrNumber, int bankcode);
     void updateRRNValidityStatus(List<IncidentDetailsDto> invalidRrNumber, int bankcode,String status);
+     void updateFlagToProcessed(String rrn, int bankCode);
 }
